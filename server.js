@@ -176,20 +176,27 @@ function turkishTikTokError(err) {
   const raw = extractErrText(err);
   const s = String(raw || "");
   const blob = `${name} ${s}`.toLowerCase();
-  if (name === "UserOfflineError" || /offline|not (currently )?live|is not in live|user is not live|yayında değil|retrieve room id|room id from all sources/.test(blob))
+  // Paid Euler "Business TikTok Routes" (gift/list signing). A free API key does not unlock this.
+  if (/business plan|fetchwebcastsignaturefromeulerroute/.test(blob))
+    return "TikTok hediye listesi imzası Euler ücretli plan istiyor. Bu sürüm o adımı kullanmıyor; sunucuyu 1.6.3+ sürüme güncelleyip tekrar deneyin.";
+  if (/anonymous access is not available|create a free api key|x-api-key header|lack of permission/.test(blob) || (/\b401\b/.test(blob) && /sign|euler/.test(blob)))
+    return "Bu sunucu ağından Euler imza sunucusuna anahtarsız erişim kapalı. Ücretsiz Euler Stream hesabı açıp API anahtarını Render'da TIKTOK_SIGN_API_KEY olarak ekleyin: https://www.eulerstream.com/register";
+  if (name === "SignatureRateLimitError" || /rate limit|rate_limit|too many requests/.test(blob))
+    return "TikTok imza sunucusu kotası doldu. Birkaç dakika sonra tekrar deneyin veya ücretsiz Euler Stream anahtarı ekleyin (TIKTOK_SIGN_API_KEY — https://www.eulerstream.com/register).";
+  if (name === "UserOfflineError" || /isn't online|isn\'t online|not (currently )?live|is not in live|user is not live|yayında değil/.test(blob))
     return "Bu kullanıcı şu an canlı yayında değil.";
-  if (name === "InvalidUniqueIdError" || /invalid unique|invalid username|uniqueid/.test(blob) && /invalid/.test(blob))
+  if (name === "InvalidUniqueIdError" || /invalid unique|invalid username/.test(blob) || (/uniqueid/.test(blob) && /invalid/.test(blob)))
     return "TikTok kullanıcı adı geçersiz.";
-  if (name === "SignatureRateLimitError" || /rate limit|rate_limit/.test(blob))
-    return "TikTok imza sunucusu kotası doldu. Birkaç dakika sonra tekrar deneyin veya Euler Stream anahtarı ekleyin (TIKTOK_SIGN_API_KEY — https://www.eulerstream.com).";
+  if (/retrieve room id|room id from all sources/.test(blob))
+    return "Yayın odası bulunamadı. Kullanıcı adı doğru mu ve yayın gerçekten açık mı kontrol edin. Gerekirse ücretsiz Euler API anahtarı ekleyin (TIKTOK_SIGN_API_KEY — https://www.eulerstream.com/register).";
   if (name === "SignAPIError" || /signapi|sign_not_200|sign server|sign error|euler/.test(blob))
-    return "TikTok bağlantı imzası alınamadı. Gerekirse Euler Stream API anahtarını TIKTOK_SIGN_API_KEY olarak ekleyin: https://www.eulerstream.com";
+    return "TikTok bağlantı imzası alınamadı. Ücretsiz Euler Stream API anahtarını TIKTOK_SIGN_API_KEY olarak ekleyin: https://www.eulerstream.com/register";
   if (name === "ConnectTimeoutError" || /timeout|zaman aşımı/.test(blob))
     return "TikTok bağlantı zaman aşımı. Tekrar deneyin.";
   if (name === "AlreadyConnectedError" || name === "AlreadyConnectingError")
     return "Zaten bağlanılıyor. Biraz bekleyip tekrar deneyin.";
   if (/webcastpushconnection is not a constructor/.test(blob))
-    return "TikTok kütüphanesi sürümü uyumsuz. Sunucuyu 1.6.2+ sürüme güncelleyin.";
+    return "TikTok kütüphanesi sürümü uyumsuz. Sunucuyu 1.6.3+ sürüme güncelleyin.";
   if (!s || s === "undefined" || s === "[object Object]")
     return "TikTok bağlantısı kurulamadı. Kullanıcı adı doğru mu ve yayın açık mı, kontrol edin.";
   if (/[ğıüşöçİ]/i.test(s)) return s;
@@ -197,6 +204,70 @@ function turkishTikTokError(err) {
 }
 function tiktokSignKey() {
   return process.env.TIKTOK_SIGN_API_KEY || process.env.EULERSTREAM_API_KEY || process.env.EULER_API_KEY || process.env.SIGN_API_KEY || "";
+}
+
+function forceTikTokHttps(conn) {
+  try {
+    const client = conn?.webClient || conn?._webClient;
+    if (client && typeof client.isSecure === "function") client.isSecure = () => true;
+  } catch {}
+}
+
+async function fetchTikTokRoomIdHttps(uniqueId) {
+  const url = `https://www.tiktok.com/api-live/user/room/?aid=1988&uniqueId=${encodeURIComponent(uniqueId)}&sourceType=54`;
+  const res = await fetch(url, {
+    headers: {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+      Accept: "application/json,text/plain,*/*",
+      Referer: "https://www.tiktok.com/",
+    },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) return null;
+  const j = await res.json();
+  const roomId = String(j?.data?.user?.roomId || j?.data?.liveRoom?.roomId || j?.data?.roomId || "").trim();
+  const status = Number(j?.data?.liveRoom?.status ?? j?.data?.user?.status);
+  const live = Number.isFinite(status) ? status !== 4 : !!roomId;
+  if (!roomId) return null;
+  return { roomId, status, live };
+}
+
+function isFatalTikTokConnectError(err) {
+  const name = err?.name || "";
+  const blob = `${name} ${extractErrText(err)}`.toLowerCase();
+  return name === "UserOfflineError" ||
+    name === "InvalidUniqueIdError" ||
+    /isn't online|isn\'t online|not (currently )?live|invalid unique|anonymous access|create a free api key|business plan|401/.test(blob);
+}
+
+async function connectTikTokWithRetry(conn, uniqueId) {
+  let lastErr;
+  for (let i = 0; i < 3; i++) {
+    try {
+      let roomId;
+      try {
+        const probe = await fetchTikTokRoomIdHttps(uniqueId);
+        if (probe && probe.live === false) {
+          const offline = new Error("The requested user isn't online :(");
+          offline.name = "UserOfflineError";
+          throw offline;
+        }
+        if (probe?.roomId && probe.live) roomId = probe.roomId;
+      } catch (e) {
+        if (e?.name === "UserOfflineError") throw e;
+      }
+      if (roomId) await conn.connect(roomId);
+      else await conn.connect();
+      return;
+    } catch (err) {
+      lastErr = err;
+      if (isFatalTikTokConnectError(err) || i === 2) throw err;
+      console.warn(`[tiktok] deneme ${i + 1} başarısız, tekrar:`, extractErrText(err) || err);
+      try { await conn.disconnect(); } catch {}
+      await new Promise((r) => setTimeout(r, 700 * (i + 1)));
+    }
+  }
+  throw lastErr;
 }
 
 let tiktokLibPromise = null;
@@ -325,7 +396,8 @@ async function connectTikTok(handle) {
   }
   const opts = {
     processInitialData: false,
-    enableExtendedGiftInfo: true,
+    // true calls Euler's paid fetchWebcastSignature (webcast gift/list). Gift name/id/diamonds still arrive on each gift event.
+    enableExtendedGiftInfo: false,
     fetchRoomInfoOnConnect: true,
   };
   if (signKey) opts.signApiKey = signKey;
@@ -337,6 +409,8 @@ async function connectTikTok(handle) {
   } catch (err) {
     throw new Error(turkishTikTokError(err));
   }
+  // tiktok-live-connector 2.5.0 bug: isSecure() is true only for localhost, so TikTok HTTP calls go over http:// and often 500.
+  forceTikTokHttps(conn);
 
   const WE = lib.WebcastEvent || {};
   const CE = lib.ControlEvent || {};
@@ -425,7 +499,7 @@ async function connectTikTok(handle) {
   });
 
   try {
-    await conn.connect();
+    await connectTikTokWithRetry(conn, uniqueId);
   } catch (err) {
     try { await conn.disconnect(); } catch {}
     throw new Error(turkishTikTokError(err));

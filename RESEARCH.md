@@ -98,3 +98,17 @@ Oyun davranışı: gönderenin karakteri ~8 sn dans eder (müzik / parıltı); y
 ## v6 — Can sistemi
 
 Her karakterde 4 kalpli görünür can barı vardır. saldır / 100+ hediye paspas / boss vuruşu 1 can götürür. 4. vuruşta ölüm animasyonu, **ELENDİ!** / “@x bayıldı”, eleyen oyuncuya kill puanı (⚔️ Top Eleyen). Elendi karakter sahneden çıkar; `katıl` veya sonraki hediye ile yeniden girer. Finger Heart 2 can doldurur; Çay kalkanı vuruşu bloklar. Müdür **KOVULDUN!** (kapanış saati) can ölümü değildir — raunt puanı kaybıdır.
+
+## v1.6.3 — TikTok bağlantı imzası (Euler Stream)
+
+Canlı sitede 1.6.2 Bağlan hatasının asıl nedeni eksik ücretsiz anahtar değil, `enableExtendedGiftInfo: true` idi. Bu seçenek Euler’in ücretli `fetchWebcastSignatureFromEulerRoute` (Business TikTok Routes, hediye kataloğu) yolunu çağırır. Ücretsiz anahtar bu yolu açmaz.
+
+1.6.3: `enableExtendedGiftInfo: false` (hediye adı/id/elmas yine olaydan gelir); `tiktok-live-connector` 2.5.0 `isSecure()` hatası nedeniyle `http://` isteklerini HTTPS’e zorlama; oda kimliğini `https://www.tiktok.com/api-live/user/room/` ile önden alma; geçici hatalarda 3 deneme.
+
+Bulut IP’lerinde Euler imza sunucusu (`fetchSignedWebSocketFromEulerRoute`) anonim erişimi 401 ile kapatabilir. Ücretsiz anahtar yeterlidir (Business plan gerekmez):
+
+1. https://www.eulerstream.com/register — e-posta veya sosyal hesap, kredi kartı yok.
+2. Giriş sonrası Dashboard → API Keys → Create Key. Anahtar bir kez gösterilir; kopyalayın (sonra yalnızca roll).
+3. Render Dashboard → servis → Environment → `TIKTOK_SIGN_API_KEY` = anahtar. Servisi yeniden deploy/restart edin.
+
+Ücretsiz plan (2026): 1.5K istek/gün, 100 oda, 25 eşzamanlı WebSocket, Business TikTok Routes dahil değil. Fiyat: https://www.eulerstream.com/pricing
