@@ -25,6 +25,18 @@ for (const assetsDir of [
     app.use("/assets", express.static(assetsDir, { etag: true, maxAge: "7d", fallthrough: true }));
   }
 }
+// Fallback: assets uploaded flat to repo root (GitHub web upload without folders)
+const FLAT_ASSET_RE = /^\/assets\/(?:tex\/)?([A-Za-z0-9._-]+\.(?:glb|gltf|hdr|jpg|jpeg|png|webp|ktx2|bin|txt))$/i;
+app.get(/^\/assets\/.*/, (req, res, next) => {
+  const m = FLAT_ASSET_RE.exec(req.path);
+  if (!m) return next();
+  const name = path.basename(m[1]);
+  for (const dir of [path.join(__dirname, "public"), __dirname]) {
+    const f = path.join(dir, name);
+    if (fs.existsSync(f)) return res.sendFile(f, { maxAge: "7d" });
+  }
+  next();
+});
 app.use(express.static(pubDir, { etag: true, maxAge: "5m" }));
 
 const DATA_DIR = path.join(__dirname, "data");
