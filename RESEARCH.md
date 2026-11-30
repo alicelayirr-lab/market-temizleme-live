@@ -112,3 +112,27 @@ Bulut IP’lerinde Euler imza sunucusu (`fetchSignedWebSocketFromEulerRoute`) an
 3. Render Dashboard → servis → Environment → `TIKTOK_SIGN_API_KEY` = anahtar. Servisi yeniden deploy/restart edin.
 
 Ücretsiz plan (2026): 1.5K istek/gün, 100 oda, 25 eşzamanlı WebSocket, Business TikTok Routes dahil değil. Fiyat: https://www.eulerstream.com/pricing
+
+
+## v1.7.0 — Gerçek 3D modeller (CC0)
+
+Oyun, prosedürel kutu/küre karakterler ve raflar yerine serbest lisanslı (CC0) modeller kullanır. Atıf zorunlu değildir; teşekkür için kaynaklar:
+
+**Kenney (www.kenney.nl) — CC0 1.0**
+- Mini Shop 2.1 (`https://kenney.nl/assets/mini-shop`, OpenGameArt kopyası doğrulandı) — raflar, kasa, market arabası, dondurucu, teşhir üniteleri
+- Food Kit 2.0 (`https://kenney.nl/assets/food-kit`) — raf ürünleri ve yerdeki kir (muz, kutu, kutu, ezik kutu, poşet, ambalaj, şişe)
+
+**Quaternius (https://quaternius.com) — CC0 1.0**
+- Ultimate Animated Character Pack (Kasım 2019): Idle, Walk, Run, Punch, RecieveHit, Death, Victory (dans), SitDown / StandUp, PickUp (süpürme)
+- Resmi paket FBX/Blend; bu sürümde kullanılan glTF: Casual_Male, Casual_Female, Casual2_Male, Worker_Male
+- https://quaternius.com/packs/ultimatedanimatedcharacter.html ve OpenGameArt CC0 yayını
+
+**Poly Haven — CC0 1.0**
+- `studio_small_08` 1K HDRI (`https://polyhaven.com/a/studio_small_08`) ortam ışığı
+
+**ambientCG — CC0 1.0**
+- Tiles107: zemin karosu (renk, normal, pürüzlülük)
+- Plaster001: duvar sıvası
+- Concrete034: tavan panelleri (biraz açıldı)
+
+Modeller gltf-transform ile birleştirildi / sadeleştirildi (quantize, kullanılmayan animasyonlar kırpıldı). Doku 512–1024 JPEG. Paket hedefi < 8 MB. Ayrıntı: `assets/CREDITS.txt`.

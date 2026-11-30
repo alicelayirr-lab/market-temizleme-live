@@ -17,6 +17,14 @@ const io = new SocketIOServer(httpServer, { cors: { origin: false } });
 app.use(express.json({ limit: "256kb" }));
 app.use("/vendor/three", express.static(path.join(__dirname, "node_modules/three"), { maxAge: "7d" }));
 const pubDir = fs.existsSync(path.join(__dirname, "public", "index.html")) ? path.join(__dirname, "public") : __dirname;
+for (const assetsDir of [
+  path.join(__dirname, "public", "assets"),
+  path.join(__dirname, "assets"),
+]) {
+  if (fs.existsSync(assetsDir)) {
+    app.use("/assets", express.static(assetsDir, { etag: true, maxAge: "7d", fallthrough: true }));
+  }
+}
 app.use(express.static(pubDir, { etag: true, maxAge: "5m" }));
 
 const DATA_DIR = path.join(__dirname, "data");

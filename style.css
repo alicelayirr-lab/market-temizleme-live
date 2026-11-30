@@ -80,7 +80,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #1a1612; c
 }
 .dirt-k { font-size: 8px; letter-spacing: 0.12em; font-weight: 800; color: var(--accent); }
 .dirt-row { display: flex; align-items: center; gap: 7px; }
-.dirt-n { font-size: 18px; font-weight: 900; line-height: 1; min-width: 1.2em; }
+.dirt-n { font-size: 16px; font-weight: 900; line-height: 1; min-width: 4.8em; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .dirt-bar { flex: 1; height: 6px; border-radius: 99px; background: rgba(255,255,255,0.12); overflow: hidden; }
 .dirt-bar i { display: block; height: 100%; width: 100%; transform-origin: left center;
   background: linear-gradient(90deg, #ff8a65, #ffd000 55%, #3ad27a); }
@@ -136,12 +136,23 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #1a1612; c
 .roulette-k { font-size: 9px; letter-spacing: 0.12em; color: var(--accent); font-weight: 800; }
 .roulette-item { font-size: 16px; font-weight: 900; margin-top: 2px; }
 
+.guide-slot > .event-banner {
+  inset: auto 8px auto 8px;
+  top: 100%;
+  margin-top: 4px;
+  height: auto;
+  max-height: 22px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  box-shadow: 0 2px 8px #000a;
+  pointer-events: none;
+}
 .event-banner {
-  background: rgba(12, 16, 22, 0.92); border: 1px solid var(--line);
-  backdrop-filter: blur(10px); font-size: 11px; font-weight: 800;
+  background: rgba(20, 16, 10, 0.9); border: 1px solid rgba(255, 210, 80, 0.45);
+  backdrop-filter: blur(8px); font-size: 10px; font-weight: 800; color: #ffe27a;
   text-align: center; display: flex; align-items: center; justify-content: center;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  opacity: 0; z-index: 2; padding: 4px 10px;
+  opacity: 0; z-index: 6; padding: 3px 10px;
 }
 .event-banner.show { animation: banner-in 2.8s ease forwards; }
 .event-banner.attack { border-color: #ff8a65; background: rgba(90, 18, 10, 0.92); }
@@ -294,3 +305,15 @@ button { font: inherit; }
   .guide-slot { height: 54px; }
   .dirt-n { font-size: 18px; }
 }
+
+.boot-loader {
+  position: fixed; inset: 0; z-index: 80;
+  display: flex; align-items: center; justify-content: center;
+  background: #1a1612; color: #f4efe6;
+  font-family: inherit;
+}
+.boot-loader[hidden] { display: none !important; }
+.boot-card { text-align: center; padding: 1.2rem 1.4rem; }
+.boot-card strong { display: block; font-size: 1.15rem; margin-bottom: 0.45rem; }
+.boot-card p { margin: 0; opacity: 0.8; font-size: 0.92rem; }
+.credits-note { font-size: 0.72rem; opacity: 0.75; margin-top: 0.6rem; }

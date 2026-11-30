@@ -21,6 +21,12 @@
   </script>
 </head>
 <body>
+  <div id="bootLoader" class="boot-loader">
+    <div class="boot-card">
+      <strong>Zeyd Süper Market</strong>
+      <p id="bootLoaderText">Yükleniyor…</p>
+    </div>
+  </div>
   <div id="app">
     <canvas id="game"></canvas>
 
@@ -128,6 +134,14 @@
       <div class="row">
         <button type="button" id="fsSettingsBtn" class="ghost full">⛶ Tam Ekran</button>
       </div>
+      <label>Grafik kalitesi
+        <select id="quality">
+          <option value="dusuk">Düşük</option>
+          <option value="orta" selected>Orta</option>
+          <option value="yuksek">Yüksek</option>
+        </select>
+      </label>
+      <p class="muted tight">Düşük daha akıcıdır. FPS düşerse kalite otomatik iner. Varsayılan: Orta.</p>
 
       <p class="test-label">Hediye eşleştirme</p>
       <p class="muted tight">Hangi hediyenin hangi efekti tetikleyeceğini buradan değiştir. Kayıt bu cihazda saklanır.</p>
@@ -152,6 +166,7 @@
         <button type="button" class="test-btn" data-test="share">🔁 Paylaş</button>
       </div>
       <p id="settingsMsg" class="msg" hidden></p>
+      <p class="muted tight credits-note">3D: Kenney, Quaternius, Poly Haven, ambientCG (CC0). Ayrıntı: RESEARCH.md / assets/CREDITS.txt</p>
       <button type="button" id="closeSettings" class="ghost full">Kapat</button>
     </div>
   </div>

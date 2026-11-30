@@ -1,0 +1,28 @@
+Zeyd Süper Market 3D assets (v1.7.0)
+All of the following are CC0 1.0 Universal (public domain). Attribution is not required; we credit the authors with thanks.
+
+Kenney (www.kenney.nl) — CC0 1.0
+  • Mini Shop 2.1 (https://kenney.nl/assets/mini-shop) — shelves, checkout, carts, freezers, displays
+  • Food Kit 2.0 (https://kenney.nl/assets/food-kit) — products and mess props
+  License files from the official packs are preserved in the source download.
+
+Quaternius (https://quaternius.com) — CC0 1.0
+  • Ultimate Animated Character Pack (Nov 2019)
+    Official pack: FBX/OBJ/Blend, free for personal and commercial use
+    https://quaternius.com/packs/ultimatedanimatedcharacter.html
+    Also published on OpenGameArt (CC0)
+  • glTF/GLB conversion used in this build (same CC0 meshes + animations):
+    Casual_Male, Casual_Female, Casual2_Male, Worker_Male
+    Clips kept: Idle, Walk, Run, Punch, RecieveHit, Death, Victory, SitDown, StandUp, PickUp
+
+Poly Haven (https://polyhaven.com) — CC0 1.0
+  • studio_small_08 1K HDRI
+    https://polyhaven.com/a/studio_small_08
+
+ambientCG (https://ambientcg.com) — CC0 1.0
+  • Tiles013 — warm checkered supermarket floor tiles (color, normal, roughness)
+  • Plaster001 — wall plaster (color, normal, roughness)
+  • Concrete034 — ceiling panels (color, normal; slightly lightened)
+
+Models were optimized with gltf-transform (weld, dedup, prune, quantize, unused animation trim).
+Textures were resized to 512–1024 JPEG for mobile.
