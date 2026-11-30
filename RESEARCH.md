@@ -81,3 +81,20 @@ Kuğu = 699, birden fazla 2026 kaynağında doğrulandı (tikmonitor 2026-10-08,
 
 Eşleştirme kuralı: İngilizce/Türkçe ad + giftId; ad bilinmiyorsa tam elmas değeri (20=Buket, 30=Donat, 50=Çay, 699=Kuğu). Ad eşleşip elmas farklıysa (ör. ABD “Bouquet” 100) elmas kademesi kullanılır — böylece 100’lük Buket, saldırı kademesine düşer.
 
+
+## v6 — Dans hediyesi: Genius (50 elmas, giftId 13523)
+
+Çay (Tea / Cup of Tea) Türkiye panelinde 50 elmas ve zaten “çay molası + kalkan” efektine bağlı. Dans efekti **aynı elmas değerine** sahip başka bir gerçek TikTok hediyesi olmalı ve **yalnızca ad / giftId** ile eşleşmeli; 50 elmaslık bilinmeyen hediye hâlâ Çay’dır.
+
+Seçilen hediye: **Genius** (EN: Genius, JP: 天才), **giftId 13523**, **50 jeton / elmas**.
+
+Kaynaklar (2026):
+- BetterTok / TikTok Gift API kataloglarında Genius = 50 coin, id 13523 (Japonya bölgesi).
+- 2026 açık kataloglarında Çay/Tea dışında doğrulanmış diğer 50 jetonluk hediye bu (bölgesel stok değişebilir).
+- Yayıncı Ayarlar’dan dans efektini başka bir ada bağlayabilir; eşleşme yine ada göre kalır, elmas yedek yolu dans için kullanılmaz.
+
+Oyun davranışı: gönderenin karakteri ~8 sn dans eder (müzik / parıltı); yakındaki karakterler katılabilir. Rehber metni: “Genius 50 = Dans (8 sn). Çay ile karışmaz — ad/ID ile eşleşir.”
+
+## v6 — Can sistemi
+
+Her karakterde 4 kalpli görünür can barı vardır. saldır / 100+ hediye paspas / boss vuruşu 1 can götürür. 4. vuruşta ölüm animasyonu, **ELENDİ!** / “@x bayıldı”, eleyen oyuncuya kill puanı (⚔️ Top Eleyen). Elendi karakter sahneden çıkar; `katıl` veya sonraki hediye ile yeniden girer. Finger Heart 2 can doldurur; Çay kalkanı vuruşu bloklar. Müdür **KOVULDUN!** (kapanış saati) can ölümü değildir — raunt puanı kaybıdır.

@@ -1,5 +1,6 @@
 import "dotenv/config";
 import path from "node:path";
+import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import express from "express";
 import { createServer } from "node:http";
@@ -13,11 +14,85 @@ const app = express();
 const httpServer = createServer(app);
 const io = new SocketIOServer(httpServer, { cors: { origin: false } });
 
+app.use(express.json({ limit: "256kb" }));
 app.use("/vendor/three", express.static(path.join(__dirname, "node_modules/three"), { maxAge: "7d" }));
-app.use(express.static(path.join(__dirname, "public"), { etag: true, maxAge: "5m" }));
+const pubDir = fs.existsSync(path.join(__dirname, "public", "index.html")) ? path.join(__dirname, "public") : __dirname;
+app.use(express.static(pubDir, { etag: true, maxAge: "5m" }));
+
+const DATA_DIR = path.join(__dirname, "data");
+const PLAYERS_FILE = path.join(DATA_DIR, "players.json");
+const GIFTMAP_FILE = path.join(DATA_DIR, "giftmap.json");
+
+function ensureDataDir() {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+}
+function readJSON(file, fallback) {
+  try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; }
+}
+function writeJSON(file, obj) {
+  ensureDataDir();
+  const tmp = file + ".tmp";
+  fs.writeFileSync(tmp, JSON.stringify(obj));
+  fs.renameSync(tmp, file);
+}
+
+const AVATAR_HOSTS = [
+  "tiktokcdn.com", "tiktokcdn-us.com", "tiktokcdn-eu.com", "tiktokcdn-in.com",
+  "musical.ly", "byteimg.com", "ibyteimg.com", "bytedance.com", "bytedance.net",
+  "ggpht.com", "googleusercontent.com", "ytimg.com", "google.com",
+];
+function hostAllowed(hostname) {
+  const h = String(hostname || "").toLowerCase().replace(/\.$/, "");
+  return AVATAR_HOSTS.some((d) => h === d || h.endsWith("." + d));
+}
 
 app.get("/health", (_req, res) => {
   res.json({ ok: true, service: "market-temizleme-live", store: "Zeyd Süper Market" });
+});
+
+app.get("/api/players", (_req, res) => {
+  res.json(readJSON(PLAYERS_FILE, {}));
+});
+app.post("/api/players", (req, res) => {
+  const incoming = req.body && typeof req.body === "object" ? req.body : {};
+  const cur = readJSON(PLAYERS_FILE, {});
+  writeJSON(PLAYERS_FILE, { ...cur, ...incoming });
+  res.json({ ok: true });
+});
+app.get("/api/giftmap", (_req, res) => {
+  res.json(readJSON(GIFTMAP_FILE, []));
+});
+app.post("/api/giftmap", (req, res) => {
+  const body = req.body;
+  const list = Array.isArray(body) ? body : body?.map;
+  if (!Array.isArray(list)) return res.status(400).json({ ok: false });
+  writeJSON(GIFTMAP_FILE, list);
+  res.json({ ok: true });
+});
+
+app.get("/avatar", async (req, res) => {
+  try {
+    const raw = String(req.query.url || "");
+    if (!raw || raw.length > 1024) return res.status(400).end();
+    const u = new URL(raw);
+    if (u.protocol !== "https:" && u.protocol !== "http:") return res.status(400).end();
+    if (!hostAllowed(u.hostname)) return res.status(403).end();
+    const ac = new AbortController();
+    const t = setTimeout(() => ac.abort(), 5000);
+    const r = await fetch(u.href, { signal: ac.signal, redirect: "follow", headers: { Accept: "image/*", "User-Agent": "ZeydSuperMarket/1.6" } });
+    clearTimeout(t);
+    if (!r.ok) return res.status(502).end();
+    const ctype = r.headers.get("content-type") || "";
+    if (!ctype.startsWith("image/")) return res.status(415).end();
+    const buf = Buffer.from(await r.arrayBuffer());
+    if (buf.length > 800_000) return res.status(413).end();
+    res.setHeader("Content-Type", ctype);
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.end(buf);
+  } catch {
+    res.status(502).end();
+  }
 });
 
 const clients = new Set();
@@ -185,7 +260,8 @@ async function connectTikTok(handle) {
     const diamond = Number(data?.diamondCount || data?.extendedGiftInfo?.diamond_count || data?.giftDetails?.diamondCount || 0) || 0;
     const name = data?.giftName || data?.extendedGiftInfo?.name || data?.giftDetails?.giftName || "hediye";
     const giftId = data?.giftId || data?.gift?.id || data?.extendedGiftInfo?.gift_id || data?.giftDetails?.giftId || "";
-    if (data?.repeatEnd === false && repeat > 1) return;
+    // Combo gifts (Rose etc.): ignore mid-streak ticks; apply once on repeatEnd or when the field is absent.
+    if (data?.repeatEnd === false) return;
     pushEvent("gift", {
       platform: "tiktok",
       ...who(data),
@@ -355,9 +431,24 @@ async function connectYouTube(handle) {
   youtubeTimer = setInterval(pollYouTube, YT_POLL_MS);
 }
 
+app.post("/dev/event", (req, res) => {
+  const body = req.body || {};
+  const type = body.type;
+  if (!type) return res.status(400).json({ ok: false, error: "type required" });
+  if (type === "gift" && body.repeatEnd === false) return res.json({ ok: true, skipped: "combo" });
+  pushEvent(type, body);
+  res.json({ ok: true });
+});
+
 io.on("connection", (socket) => {
   clients.add(socket);
   socket.emit("status", statusPayload());
+  socket.on("sim-event", (payload) => {
+    const type = payload?.type;
+    if (!type) return;
+    if (type === "gift" && payload.repeatEnd === false) return;
+    pushEvent(type, payload);
+  });
 
   socket.on("connect-platform", async (payload) => {
     try {

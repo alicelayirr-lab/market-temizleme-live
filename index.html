@@ -22,65 +22,89 @@
   <div id="app">
     <canvas id="game"></canvas>
 
-    <aside id="guideLeft" class="guide guide-left">
-      <div class="guide-k">NASIL OYNANIR</div>
-      <div id="guideLeftBody" class="guide-body"></div>
-    </aside>
-    <aside id="guideRight" class="guide guide-right">
-      <div class="guide-k">HEDİYE ETKİLERİ</div>
-      <div id="guideRightBody" class="guide-body"></div>
-    </aside>
-
-    <header class="hud-top">
-      <div class="brand">
-        <span class="logo">🛒</span>
-        <div>
+    <div id="hudCol" class="hud-col">
+      <header class="hud-top">
+        <div class="brand">
+          <span class="logo">🛒</span>
           <strong>Zeyd Süper Market</strong>
-          <small id="statusLine">Hazır — bağlan veya Oto-Demo</small>
+        </div>
+        <div class="round-chip" id="roundChip">Raunt 4:00</div>
+        <button type="button" id="settingsBtn" class="icon-btn" aria-label="Ayarlar">⚙</button>
+      </header>
+
+      <div id="dirtHud" class="dirt-hud">
+        <div class="dirt-k">KALAN KİR</div>
+        <div class="dirt-row">
+          <span class="dirt-n" id="dirtVal">0</span>
+          <div class="dirt-bar"><i id="dirtBar"></i></div>
         </div>
       </div>
-      <div class="round-chip" id="roundChip">Raunt 4:00</div>
-      <button type="button" id="settingsBtn" class="icon-btn" aria-label="Ayarlar">⚙</button>
-    </header>
 
-    <div class="stats">
-      <div class="stat">
-        <span class="k">Seviye</span>
-        <span class="v" id="levelVal">1</span>
+      <div class="stats">
+        <div class="stat">
+          <span class="k">Seviye</span>
+          <span class="v" id="levelVal">1</span>
+        </div>
+        <div class="stat wide">
+          <span class="k">Temizlik</span>
+          <div class="bar"><i id="cleanBar"></i></div>
+          <span class="v" id="cleanVal">100%</span>
+        </div>
+        <div class="stat">
+          <span class="k">Skor</span>
+          <span class="v" id="scoreVal">0</span>
+        </div>
       </div>
-      <div class="stat wide">
-        <span class="k">Temizlik</span>
-        <div class="bar"><i id="cleanBar"></i></div>
-        <span class="v" id="cleanVal">100%</span>
+
+      <div class="guide-slot">
+        <aside id="guideMain" class="guide-main">
+          <div class="guide-k">NASIL OYNANIR</div>
+          <div id="guideMainBody" class="guide-body"></div>
+        </aside>
+        <div id="rescueHud" class="rescue-hud" hidden>
+          <div class="rescue-line">
+            <span class="rescue-k">KURTAR!</span>
+            <span class="rescue-t" id="rescueTime">0:45</span>
+          </div>
+          <div class="rescue-by" id="rescueBy"></div>
+          <div class="rescue-how" id="rescueHow">🐕 Corgi · 💐 Buket · 🍩 Donat · 299+ elmas kurtarır</div>
+        </div>
+        <div id="roulette" class="roulette" hidden>
+          <div class="roulette-k">BEĞENİ RULETİ</div>
+          <div class="roulette-item" id="rouletteItem">?</div>
+        </div>
+        <div id="eventBanner" class="event-banner" hidden></div>
       </div>
-      <div class="stat">
-        <span class="k">Skor</span>
-        <span class="v" id="scoreVal">0</span>
+
+      <div class="meta-row">
+        <div id="teamHud" class="team-hud">
+          <span class="team-b">🔵 Mavi <b id="blueScore">0</b></span>
+          <span class="team-r">🔴 Kırmızı <b id="redScore">0</b></span>
+        </div>
+        <div id="likeHud" class="like-hud">❤️ <span id="likeProg">0</span>/100 rulet</div>
+      </div>
+
+      <div class="hud-lists">
+        <div id="boards" class="boards">
+          <div class="board" id="boardRot">
+            <div class="board-h" id="boardTitle">👑 Top Hediye</div>
+            <ol id="listBoard"></ol>
+            <div id="motivator" class="motivator" hidden></div>
+          </div>
+        </div>
+        <aside class="feed" id="feed" aria-live="polite"></aside>
       </div>
     </div>
 
-    <div id="boards" class="boards">
-      <div class="board" id="boardGifts"><div class="board-h">👑 Top Hediye</div><ol id="listGifts"></ol></div>
-      <div class="board" id="boardLikes"><div class="board-h">❤️ Top Beğeni</div><ol id="listLikes"></ol></div>
-      <div class="board" id="boardChats"><div class="board-h">💬 Top Yorum</div><ol id="listChats"></ol></div>
-    </div>
-    <div id="motivator" class="motivator" hidden></div>
-
-    <div id="eventBanner" class="event-banner" hidden></div>
     <div id="comboPop" class="combo-pop" hidden></div>
     <button type="button" id="soundPill" class="sound-pill locked" aria-label="Sesi aç">🔇 Sesi Aç</button>
-
-    <aside class="feed" id="feed" aria-live="polite"></aside>
-
-    <footer class="hud-bottom">
-      <div class="hint">❤️ Beğeni = Hızlan · 💬 katıl = Gir · 💬 saldır · 💐 Buket 20 · 🍩 Donat 30 · 🍵 Çay 50 · 🦢 Kuğu 699</div>
-    </footer>
   </div>
 
   <div id="settings" class="sheet" hidden>
     <div class="sheet-card">
-      <h2>Yayın Bağlantısı</h2>
+      <h2>Yayın Ayarları</h2>
       <p class="muted">TikTok veya YouTube canlı yayınına bağlan. Telefonunda oyunu açıp ekranı paylaşman yeterli.</p>
+      <p id="settingsStatus" class="settings-status">Bağlı değil</p>
       <label>Platform
         <select id="platform">
           <option value="tiktok">TikTok</option>
@@ -94,19 +118,32 @@
         <button type="button" id="connectBtn" class="primary">Bağlan</button>
         <button type="button" id="disconnectBtn" class="ghost">Kes</button>
       </div>
-      <label class="check">
-        <input type="checkbox" id="autoDemo" />
-        Oto-Demo (yayın olmadan önizleme)
-      </label>
+      <div class="row">
+        <button type="button" id="demoStartBtn" class="primary">Demoya Başla</button>
+        <button type="button" id="demoStopBtn" class="ghost">Demoyu Durdur</button>
+      </div>
+
+      <p class="test-label">Hediye eşleştirme</p>
+      <p class="muted tight">Hangi hediyenin hangi efekti tetikleyeceğini buradan değiştir. Kayıt bu cihazda saklanır.</p>
+      <div id="giftMap" class="gift-map"></div>
+
       <p class="test-label">Hediye ve komut dene</p>
       <div class="test-grid" id="testGrid">
         <button type="button" class="test-btn" data-test="buket">💐 Buket 20</button>
         <button type="button" class="test-btn" data-test="donat">🍩 Donat 30</button>
         <button type="button" class="test-btn" data-test="cay">🍵 Çay 50</button>
+        <button type="button" class="test-btn" data-test="genius">🧠 Genius 50 Dans</button>
+        <button type="button" class="test-btn" data-test="corgi">🐕 Corgi 299</button>
         <button type="button" class="test-btn" data-test="kugu">🦢 Kuğu 699</button>
+        <button type="button" class="test-btn" data-test="galaxy">🌌 Galaxy 1000</button>
         <button type="button" class="test-btn" data-test="katil">💬 katıl</button>
         <button type="button" class="test-btn" data-test="saldir">💬 saldır</button>
+        <button type="button" class="test-btn" data-test="kirlet">💬 kirlet</button>
+        <button type="button" class="test-btn" data-test="mavi">💬 mavi</button>
+        <button type="button" class="test-btn" data-test="kirmizi">💬 kırmızı</button>
         <button type="button" class="test-btn" data-test="like">❤️ Beğeni</button>
+        <button type="button" class="test-btn" data-test="follow">👤 Takip</button>
+        <button type="button" class="test-btn" data-test="share">🔁 Paylaş</button>
       </div>
       <p id="settingsMsg" class="msg" hidden></p>
       <button type="button" id="closeSettings" class="ghost full">Kapat</button>

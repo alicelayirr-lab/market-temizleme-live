@@ -4,7 +4,6 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 const canvas = document.getElementById("game");
 const el = {
-  statusLine: document.getElementById("statusLine"),
   levelVal: document.getElementById("levelVal"),
   cleanVal: document.getElementById("cleanVal"),
   cleanBar: document.getElementById("cleanBar"),
@@ -18,17 +17,29 @@ const el = {
   handle: document.getElementById("handle"),
   connectBtn: document.getElementById("connectBtn"),
   disconnectBtn: document.getElementById("disconnectBtn"),
-  autoDemo: document.getElementById("autoDemo"),
   settingsMsg: document.getElementById("settingsMsg"),
+  settingsStatus: document.getElementById("settingsStatus"),
   soundPill: document.getElementById("soundPill"),
-  guideLeftBody: document.getElementById("guideLeftBody"),
-  guideRightBody: document.getElementById("guideRightBody"),
-  listGifts: document.getElementById("listGifts"),
-  listLikes: document.getElementById("listLikes"),
-  listChats: document.getElementById("listChats"),
+  guideMain: document.getElementById("guideMain"),
+  guideMainBody: document.getElementById("guideMainBody"),
+  boardTitle: document.getElementById("boardTitle"),
+  listBoard: document.getElementById("listBoard"),
   motivator: document.getElementById("motivator"),
   roundChip: document.getElementById("roundChip"),
   comboPop: document.getElementById("comboPop"),
+  dirtVal: document.getElementById("dirtVal"),
+  dirtBar: document.getElementById("dirtBar"),
+  blueScore: document.getElementById("blueScore"),
+  redScore: document.getElementById("redScore"),
+  likeProg: document.getElementById("likeProg"),
+  rescueHud: document.getElementById("rescueHud"),
+  rescueTime: document.getElementById("rescueTime"),
+  rescueBy: document.getElementById("rescueBy"),
+  rescueHow: document.getElementById("rescueHow"),
+  roulette: document.getElementById("roulette"),
+  rouletteItem: document.getElementById("rouletteItem"),
+  demoStartBtn: document.getElementById("demoStartBtn"),
+  demoStopBtn: document.getElementById("demoStopBtn"),
 };
 
 const STORE = "Zeyd Süper Market";
@@ -68,6 +79,7 @@ const GIFT_CATALOG = [
   { keys: ["buket", "bouquet", "flower bouquet", "flowers", "cicek", "flower"], diamonds: 20, icon: "💐", name: "Buket", effect: "Temizlik süpürgesi", kind: "broom", special: true, ids: [] },
   { keys: ["donat", "doughnut", "donut", "camasir", "bleach"], diamonds: 30, icon: "🍩", name: "Donat", effect: "Çamaşır suyu", kind: "bleach", special: true },
   { keys: ["cay", "tea", "cup of tea", "cay bardagi"], diamonds: 50, icon: "🍵", name: "Çay", effect: "Mola", kind: "tea", special: true },
+  { keys: ["genius", "dahi", "tenzai", "tensai"], diamonds: 50, icon: "🧠", name: "Genius", effect: "Dans", kind: "dance", ids: [13523], nameOnly: true },
   { keys: ["hand heart", "hand hearts", "confetti", "konfeti", "mishka", "kabuk"], diamonds: 100, icon: "🫶", name: "Hand Hearts / Confetti", effect: "Paspas saldırısı", kind: "attack-mop" },
   { keys: ["sunglasses", "gunes gozluk", "love you", "kalpler", "hearts"], diamonds: 199, icon: "🕶️", name: "Sunglasses", effect: "Şık paspas darbesi", kind: "attack-mop" },
   { keys: ["corgi", "kelebek", "butterfly", "panda"], diamonds: 299, icon: "🐕", name: "Corgi", effect: "Köpek kirleri yer", kind: "corgi" },
@@ -132,6 +144,17 @@ const state = {
   attacks: [],
   teaSets: [],
   splashes: [],
+  disaster: { active: false, t: 0, kind: "", by: "" },
+  totalLikes: 0,
+  teamBlue: 0,
+  teamRed: 0,
+  nextTeam: "blue",
+  closing: false,
+  manager: { active: false, x: 0, z: 6.5, rot: 0, walkPhase: 0, catchCd: 0 },
+  giftMap: [],
+  playersDirty: false,
+  saveAcc: 0,
+  roulette: { active: false, t: 0, opts: [], pick: 0 },
 };
 
 const world = {
@@ -204,15 +227,21 @@ function resolveGift(giftName, diamonds, giftId) {
   const key = foldTr(giftName);
   const d = Number(diamonds) || 0;
   const id = giftId != null && String(giftId) !== "" ? String(giftId) : "";
+  // Streamer gift map overrides (name match). Dance is never chosen by diamond alone.
+  if (state.giftMap && state.giftMap.length && key) {
+    const mapped = state.giftMap.find((e) => e.name && key.includes(foldTr(e.name)));
+    if (mapped && mapped.kind) {
+      const def = GIFT_CATALOG.find((g) => g.kind === mapped.kind) || {};
+      return { ...def, kind: mapped.kind, name: giftName || mapped.name, diamonds: d || mapped.diamonds, icon: def.icon || "🎁", effect: def.effect || mapped.kind };
+    }
+  }
   const byId = id ? GIFT_CATALOG.find((g) => (g.ids || []).some((x) => String(x) === id)) : null;
   const byName = key ? GIFT_CATALOG.find((g) => g.keys.some((k) => key.includes(foldTr(k)))) : null;
   const named = byId || byName;
   if (named) {
-    if (!(d > 0 && named.diamonds && named.diamonds !== d)) return named;
-    // Name matched a catalog gift whose coin value differs (regional lists).
-    // Do not steal a different special by diamond alone.
+    if (!(d > 0 && named.diamonds && named.diamonds !== d && !named.nameOnly)) return named;
   }
-  const exact = GIFT_CATALOG.find((g) => g.special && g.diamonds === d);
+  const exact = GIFT_CATALOG.find((g) => g.special && !g.nameOnly && g.diamonds === d);
   if (exact) return exact;
   if (d >= 20000) return { ...GIFT_CATALOG.at(-1), kind: "chaos", name: giftName || "Büyük Hediye", diamonds: d };
   if (d >= 5000) return { kind: "attack-store", icon: "💎", name: giftName || "Büyük Hediye", effect: "Mağaza olayı", diamonds: d };
@@ -229,11 +258,541 @@ function viewerOf(name) {
   const key = normUser(name);
   let v = state.viewers.get(key.toLowerCase());
   if (!v) {
-    v = { name: key, likes: 0, comments: 0, diamonds: 0, shares: 0, follows: 0, score: 0, roundGifts: 0, roundLikes: 0, roundComments: 0 };
+    v = { name: key, likes: 0, comments: 0, diamonds: 0, shares: 0, follows: 0, score: 0, roundGifts: 0, roundLikes: 0, roundComments: 0, contrib: 0, title: "Çırak", tool: 0, team: "", rescues: 0, kills: 0 };
     state.viewers.set(key.toLowerCase(), v);
   }
   return v;
 }
+
+/* -------------------- v6 systems -------------------- */
+const HP_MAX = 4;
+const DISASTER_SEC = 40;
+const LIKE_EVERY = 100;
+const TOOL_TIERS = [
+  { name: "Süpürge", radius: 1, speed: 1, power: 1 },
+  { name: "Paspas", radius: 1.25, speed: 1.08, power: 1.15 },
+  { name: "Elektrikli süpürge", radius: 1.5, speed: 1.16, power: 1.35 },
+  { name: "Temizlik makinesi", radius: 1.85, speed: 1.22, power: 1.6 },
+  { name: "Mega makine", radius: 2.3, speed: 1.3, power: 2 },
+];
+const TITLES = [
+  { name: "Çırak", min: 0 },
+  { name: "Kalfa", min: 80 },
+  { name: "Usta", min: 250 },
+  { name: "Uzman", min: 800 },
+  { name: "Efsane", min: 2000 },
+];
+const EFFECT_DEFS = [
+  { id: "broom", label: "Temizlik süpürgesi", defaultName: "Buket", defaultDiamonds: 20 },
+  { id: "bleach", label: "Çamaşır suyu", defaultName: "Donat", defaultDiamonds: 30 },
+  { id: "tea", label: "Çay molası", defaultName: "Çay", defaultDiamonds: 50 },
+  { id: "dance", label: "Dans (Genius)", defaultName: "Genius", defaultDiamonds: 50 },
+  { id: "corgi", label: "Corgi / kurtarma", defaultName: "Corgi", defaultDiamonds: 299 },
+  { id: "swan-mess", label: "Felaket: Kuğu", defaultName: "Kuğu", defaultDiamonds: 699 },
+  { id: "attack-boss", label: "Felaket: Galaxy / Boss", defaultName: "Galaxy", defaultDiamonds: 1000 },
+  { id: "attack-mop", label: "Paspas saldırısı", defaultName: "Hand Hearts", defaultDiamonds: 100 },
+  { id: "attack-cart", label: "Araba saldırısı", defaultName: "Money Gun", defaultDiamonds: 500 },
+  { id: "attack-store", label: "Mağaza olayı", defaultName: "Diamond Gun", defaultDiamonds: 5000 },
+  { id: "chaos", label: "Tam kaos", defaultName: "Lion", defaultDiamonds: 29999 },
+  { id: "perfume", label: "Parfüm", defaultName: "Perfume", defaultDiamonds: 20 },
+  { id: "spray", label: "Temizlik spreyi", defaultName: "Rose", defaultDiamonds: 1 },
+  { id: "heal", label: "İyileştir (can)", defaultName: "Finger Heart", defaultDiamonds: 5 },
+  { id: "rescue", label: "Ek kurtarma hediyesi", defaultName: "Corgi", defaultDiamonds: 299 },
+];
+const GUIDE_PAGES = [
+  `<div class="row-g"><span class="ic">💬</span><span><b>katıl</b> = Karakterinle markete girersin</span></div>
+   <div class="row-g"><span class="ic">👤</span><span><b>Takip</b> = Otomatik katıl + şapka</span></div>`,
+  `<div class="row-g"><span class="ic">💬</span><span><b>saldır</b> = Yakındakine vur (1 can, 8 sn bekleme)</span></div>
+   <div class="row-g"><span class="ic">💬</span><span><b>kirlet</b> = Yanına kir bırak (5 sn bekleme)</span></div>`,
+  `<div class="row-g"><span class="ic">💬</span><span><b>mavi</b> / <b>kırmızı</b> = Takım seç. Mavi temizler, kırmızı kirletir.</span></div>
+   <div class="row-g"><span class="ic">❤️</span><span><b>Beğeni</b> = Karakterin hızlanır; her 100 beğeni rulet</span></div>`,
+  `<div class="row-g"><span class="ic">💐</span><span><b>Buket 20</b> = Büyük süpürge, geniş alan temizliği (felaketi kurtarır)</span></div>
+   <div class="row-g"><span class="ic">🍩</span><span><b>Donat 30</b> = Çamaşır suyu, lekeleri siler (felaketi kurtarır)</span></div>`,
+  `<div class="row-g"><span class="ic">🍵</span><span><b>Çay 50</b> = Mola: otur, 10 sn saldırı kalkanı</span></div>
+   <div class="row-g"><span class="ic">🧠</span><span><b>Genius 50</b> = Dans (8 sn). Çay ile karışmaz — ad/ID ile eşleşir.</span></div>`,
+  `<div class="row-g"><span class="ic">💛</span><span><b>Finger Heart 5</b> = 2 can yeniler (4 canlı bar)</span></div>
+   <div class="row-g"><span class="ic">🐕</span><span><b>Corgi 299</b> = Köpek kirleri yer + felaketi KURTARIR</span></div>`,
+  `<div class="row-g"><span class="ic">🦢</span><span><b>Kuğu 699</b> = Tüm zemin pislikle kaplanır (40 sn içinde Corgi, Buket, Donat veya 299+ elmas ile kurtar!)</span></div>
+   <div class="row-g"><span class="ic">🌌</span><span><b>Galaxy 1000</b> = Market Bossu (aynı kurtarma süresi)</span></div>`,
+  `<div class="row-g"><span class="ic">🫶</span><span><b>100+ elmas</b> = Diğer oyuncuya saldır (1 can). 4. vuruşta ELENDİ.</span></div>
+   <div class="row-g"><span class="ic">🔁</span><span><b>Paylaş</b> = Temizlik güçlendirici · 👑 En çok hediye = Kral</span></div>`,
+];
+
+const avatarCache = new Map();
+
+function isDirtyCmd(text) {
+  const k = foldTr(text);
+  return /(^|\s)kirlet(ir|iyor(um)?|tim)?(\s|$|[!.?,])/.test(" " + k + " ");
+}
+function isTeamCmd(text) {
+  const k = foldTr(text);
+  if (/(^|\s)(mavi|blue)(\s|$|[!.?,])/.test(" " + k + " ")) return "blue";
+  if (/(^|\s)(kirmizi|kırmızı|red|kirmzi)(\s|$|[!.?,])/.test(" " + k + " ")) return "red";
+  return null;
+}
+
+function titleFor(contrib) {
+  let t = TITLES[0].name;
+  for (const x of TITLES) if (contrib >= x.min) t = x.name;
+  return t;
+}
+function toolFor(contrib) {
+  if (contrib >= 2000) return 4;
+  if (contrib >= 800) return 3;
+  if (contrib >= 250) return 2;
+  if (contrib >= 80) return 1;
+  return 0;
+}
+function addContrib(v, n) {
+  v.contrib = (v.contrib || 0) + n;
+  v.title = titleFor(v.contrib);
+  v.tool = toolFor(v.contrib);
+  const r = findRobot(v.name);
+  if (r) { r.tool = v.tool; r.title = v.title; }
+  state.playersDirty = true;
+}
+
+function persistKey(name) { return normUser(name).toLowerCase(); }
+
+function snapshotPlayers() {
+  const out = {};
+  for (const [k, v] of state.viewers) {
+    out[k] = {
+      name: v.name, diamonds: v.diamonds || 0, likes: v.likes || 0, comments: v.comments || 0,
+      contrib: v.contrib || 0, rescues: v.rescues || 0, kills: v.kills || 0,
+      title: v.title || "Çırak", tool: v.tool || 0, team: v.team || "", updated: Date.now(),
+    };
+  }
+  return out;
+}
+function applyPlayerRecord(v, rec) {
+  if (!rec) return;
+  v.diamonds = Math.max(v.diamonds || 0, rec.diamonds || 0);
+  v.likes = Math.max(v.likes || 0, rec.likes || 0);
+  v.comments = Math.max(v.comments || 0, rec.comments || 0);
+  v.contrib = Math.max(v.contrib || 0, rec.contrib || 0);
+  v.rescues = Math.max(v.rescues || 0, rec.rescues || 0);
+  v.kills = Math.max(v.kills || 0, rec.kills || 0);
+  v.title = titleFor(v.contrib);
+  v.tool = toolFor(v.contrib);
+  if (rec.team && !v.team) v.team = rec.team;
+}
+async function loadPlayers() {
+  try {
+    const raw = localStorage.getItem("mt-players");
+    if (raw) {
+      const obj = JSON.parse(raw);
+      for (const [k, rec] of Object.entries(obj || {})) applyPlayerRecord(viewerOf(rec.name || k), rec);
+    }
+  } catch {}
+  try {
+    const res = await fetch("/api/players");
+    if (res.ok) {
+      const obj = await res.json();
+      for (const [k, rec] of Object.entries(obj || {})) applyPlayerRecord(viewerOf(rec.name || k), rec);
+    }
+  } catch {}
+}
+function savePlayersSoon() {
+  state.playersDirty = true;
+}
+function flushPlayers() {
+  if (!state.playersDirty) return;
+  state.playersDirty = false;
+  const snap = snapshotPlayers();
+  try { localStorage.setItem("mt-players", JSON.stringify(snap)); } catch {}
+  fetch("/api/players", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(snap) }).catch(() => {});
+}
+
+function defaultGiftMap() {
+  return EFFECT_DEFS.map((d) => ({ kind: d.id, name: d.defaultName, diamonds: d.defaultDiamonds }));
+}
+function loadGiftMap() {
+  try {
+    const raw = localStorage.getItem("mt-giftmap");
+    if (raw) {
+      const list = JSON.parse(raw);
+      if (Array.isArray(list) && list.length) { state.giftMap = list; return; }
+    }
+  } catch {}
+  state.giftMap = defaultGiftMap();
+  fetch("/api/giftmap").then((r) => r.ok ? r.json() : null).then((list) => {
+    if (Array.isArray(list) && list.length) { state.giftMap = list; renderGiftMap(); }
+  }).catch(() => {});
+}
+function saveGiftMap() {
+  try { localStorage.setItem("mt-giftmap", JSON.stringify(state.giftMap)); } catch {}
+  fetch("/api/giftmap", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(state.giftMap) }).catch(() => {});
+}
+
+function initialsTexture(name) {
+  const label = String(name || "?").replace(/^@/, "").slice(0, 2).toUpperCase() || "?";
+  let hash = 0;
+  for (let i = 0; i < label.length; i++) hash = (hash * 33 + label.charCodeAt(i)) | 0;
+  const hue = Math.abs(hash) % 360;
+  return canvasTex(128, 128, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.beginPath(); ctx.arc(w / 2, h / 2, 60, 0, Math.PI * 2);
+    ctx.fillStyle = `hsl(${hue}, 55%, 42%)`; ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.7)"; ctx.lineWidth = 6; ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.font = "bold 52px Segoe UI, system-ui, sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(label, w / 2, h / 2 + 3);
+  }, { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping });
+}
+function makeCircleTexFromImage(img) {
+  return canvasTex(128, 128, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.beginPath(); ctx.arc(w / 2, h / 2, 60, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
+    ctx.drawImage(img, 0, 0, w, h);
+  }, { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping });
+}
+function applyAvatar(r, url) {
+  if (!r) return;
+  if (url) r.avatarUrl = url;
+  if (r.avatarSprite && !r.avatarUrl) {
+    const tex = initialsTexture(r.name);
+    r.avatarSprite.material.map = tex;
+    r.avatarSprite.material.needsUpdate = true;
+    r.avatarReady = "initials";
+    return;
+  }
+  if (!r.avatarUrl || !r.avatarSprite) return;
+  const proxied = "/avatar?url=" + encodeURIComponent(r.avatarUrl);
+  const applyTex = (tex) => {
+    if (!r.avatarSprite) return;
+    const prev = r.avatarSprite.material.map;
+    r.avatarSprite.material.map = tex;
+    r.avatarSprite.material.needsUpdate = true;
+    r.avatarReady = "photo";
+    if (prev && prev.userData && prev.userData.ephemeral) prev.dispose();
+  };
+  if (avatarCache.has(proxied)) { applyTex(avatarCache.get(proxied)); return; }
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.onload = () => {
+    const tex = makeCircleTexFromImage(img);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    avatarCache.set(proxied, tex);
+    applyTex(tex);
+  };
+  img.onerror = () => applyTex(initialsTexture(r.name));
+  img.src = proxied;
+}
+function makeHpTexture(hp) {
+  return canvasTex(128, 32, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    const n = HP_MAX, gap = 4, bw = (w - 8 - (n - 1) * gap) / n;
+    for (let i = 0; i < n; i++) {
+      const x = 4 + i * (bw + gap);
+      ctx.fillStyle = i < hp ? "#e53935" : "rgba(20,20,20,0.7)";
+      roundedRect(ctx, x, 6, bw, 20, 4); ctx.fill();
+      if (i < hp) { ctx.fillStyle = "#ffcdd2"; ctx.fillRect(x + 2, 8, bw * 0.4, 6); }
+    }
+  }, { wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping });
+}
+
+function assignTeam(r, forced) {
+  const v = viewerOf(r.name);
+  let team = forced || v.team || r.team;
+  if (team !== "blue" && team !== "red") {
+    team = state.nextTeam === "red" ? "red" : "blue";
+    state.nextTeam = team === "blue" ? "red" : "blue";
+  }
+  r.team = team; v.team = team;
+  return team;
+}
+function addTeamScore(team, n) {
+  if (team === "red") state.teamRed += n;
+  else if (team === "blue") state.teamBlue += n;
+}
+
+function startDisaster(r, kind) {
+  if (state.disaster.active) {
+    showBanner(`⚠️ Felaket zaten sürüyor — önce kurtarın!`);
+    return;
+  }
+  state.disaster = { active: true, t: DISASTER_SEC, kind, by: r.name };
+  state.camShake = 0.45;
+  sfx.swan();
+  const label = kind === "galaxy" ? "🌌 Galaxy — Market Bossu geliyor!" : "🦢 Kuğu — zemin pislikle kaplanacak!";
+  showBanner(label);
+  pushFeed(`<b>KURTAR!</b> ${DISASTER_SEC} sn · Corgi / Buket / Donat / 299+`);
+}
+function isRescueGift(info, diamonds) {
+  if (!info) return false;
+  if (info.kind === "broom" || info.kind === "bleach" || info.kind === "corgi" || info.kind === "rescue") return true;
+  if ((diamonds || 0) >= 299 && info.kind !== "swan-mess" && info.kind !== "attack-boss" && info.kind !== "chaos") return true;
+  return false;
+}
+function rescueDisaster(r, info) {
+  state.disaster.active = false;
+  const v = viewerOf(r.name);
+  v.rescues = (v.rescues || 0) + 1;
+  v.score += 80;
+  addContrib(v, 60);
+  addScore(80);
+  sfx.fanfare();
+  celebrate();
+  showBanner(`🦸 @${r.name} felaketi kurtardı!`);
+  pushFeed(`<b>@${r.name}</b> kurtardı ${info?.icon || "🎁"}`);
+}
+function finishDisaster() {
+  const d = state.disaster;
+  state.disaster.active = false;
+  const r = findRobot(d.by) || { name: d.by, x: 0, z: 0 };
+  if (d.kind === "galaxy") {
+    startAttack(r.name && findRobot(r.name) ? findRobot(r.name) : spawnRobot(d.by), "boss");
+    for (let i = 0; i < 10; i++) spawnMess(pick(["puddle", "trash", "can"]));
+    showBanner(`🌌 Felaket! Market Bossu — @${d.by}`);
+  } else {
+    floodFloor(r);
+  }
+}
+
+function startRoulette() {
+  const opts = [
+    { id: "clean", label: "🧹 Temizlik dalgası" },
+    { id: "speed", label: "⚡ Herkes hızlandı" },
+    { id: "dirt", label: "🌧️ Kir yağmuru" },
+    { id: "coins", label: "🪙 Para yağmuru" },
+  ];
+  state.roulette = { active: true, t: 2.2, opts, pick: 0, done: false };
+  if (el.roulette) el.roulette.hidden = false;
+  sfx.chime();
+}
+function finishRoulette() {
+  const ro = state.roulette;
+  ro.active = false;
+  if (el.roulette) el.roulette.hidden = true;
+  const pick = ro.opts[ro.pick] || ro.opts[0];
+  if (pick.id === "clean") {
+    for (const m of [...state.messes]) cleanMess(m, 40);
+    showBanner("🧹 Beğeni ruleti: temizlik dalgası!");
+  } else if (pick.id === "speed") {
+    for (const r of state.robots) r.boostT = Math.max(r.boostT, 8);
+    showBanner("⚡ Beğeni ruleti: herkes hızlandı!");
+  } else if (pick.id === "dirt") {
+    for (let i = 0; i < 10; i++) spawnMess();
+    showBanner("🌧️ Beğeni ruleti: kir yağmuru!");
+  } else {
+    for (const r of state.robots) for (let i = 0; i < 8; i++) spawnFaller(r.x, r.z, 0xffd000);
+    addScore(50);
+    showBanner("🪙 Beğeni ruleti: para yağmuru!");
+  }
+  sfx.fanfare();
+}
+
+function startDance(r) {
+  r.danceT = 8;
+  r.mode = "dance";
+  r.moving = false;
+  sfx.dance();
+  spawnParticles(r.x, 1.2, r.z, 24, 0xffd000, 1.4, 3);
+  showBanner(`💃 @${r.name} dans ediyor!`);
+  for (const o of state.robots) {
+    if (o === r || o.dead) continue;
+    if (Math.hypot(o.x - r.x, o.z - r.z) < 2.6) {
+      o.danceT = Math.max(o.danceT || 0, 5);
+      o.mode = "dance";
+    }
+  }
+}
+
+function applyDamage(victim, attacker, source) {
+  if (!victim || victim.dead) return false;
+  if (isShielded(victim)) {
+    sfx.tea();
+    spawnParticles(victim.x, 1.2, victim.z, 10, 0xffe082, 1.3, 3);
+    showBanner(`🍵 @${victim.name} molada korunuyor!`);
+    return false;
+  }
+  victim.hp = Math.max(0, (victim.hp ?? HP_MAX) - 1);
+  victim.hpDirty = true;
+  victim.danceT = 0;
+  victim.stun = 0.6;
+  victim.mode = "stunned";
+  victim.hop = 0.2;
+  sfx.hit();
+  if (victim.hp > 0) {
+    showBanner(`💔 @${victim.name} ${victim.hp}/${HP_MAX} can`);
+    return true;
+  }
+  eliminate(victim, attacker, source);
+  return true;
+}
+function eliminate(victim, attacker, source) {
+  victim.dead = true;
+  victim.deadT = 1.6;
+  victim.hp = 0;
+  victim.hpDirty = true;
+  victim.mode = "dead";
+  victim.moving = false;
+  const killer = attacker && attacker.name ? attacker.name : "market";
+  if (attacker && attacker !== victim) {
+    const av = viewerOf(attacker.name);
+    av.kills = (av.kills || 0) + 1;
+    av.score += 40;
+    addContrib(av, 25);
+    addTeamScore(attacker.team, 8);
+  }
+  sfx.hit();
+  state.camShake = Math.max(state.camShake, 0.4);
+  showBanner(`ELENDİ! @${victim.name} bayıldı` + (attacker && attacker.name ? ` — @${killer} eledi` : ""));
+  pushFeed(`<b>@${victim.name}</b> elendi` + (attacker && attacker.name ? ` · @${killer}` : ""));
+  spawnParticles(victim.x, 1, victim.z, 18, 0xff6b6b, 1.6, 3);
+  savePlayersSoon();
+}
+function removeDead(r) {
+  const i = state.robots.indexOf(r);
+  if (i >= 0) state.robots.splice(i, 1);
+}
+function healRobot(r, amount = 2) {
+  if (!r || r.dead) return;
+  r.hp = Math.min(HP_MAX, (r.hp ?? HP_MAX) + amount);
+  r.hpDirty = true;
+  spawnParticles(r.x, 1.2, r.z, 16, 0xff8aa0, 1.2);
+  sfx.chime();
+  showBanner(`💛 @${r.name} iyileşti (${r.hp}/${HP_MAX})`);
+}
+
+function dropDirtNear(r) {
+  const p = nearestWalkable(r.x + rand(-0.8, 0.8), r.z + rand(-0.8, 0.8));
+  const m = spawnMess(pick(["trash", "puddle", "can", "fruit"]), p);
+  if (m) {
+    addTeamScore("red", 2);
+    spawnParticles(p.x, 0.2, p.z, 8, 0x6e6860, 1.1, 2);
+    return true;
+  }
+  return false;
+}
+
+function buildManager() {
+  const g = new THREE.Group();
+  const suit = matStd({ color: 0x1a1a1a, roughness: 0.55, metalness: 0.08 });
+  const skin = matStd({ color: 0xe0ac69, roughness: 0.55 });
+  const hair = matStd({ color: 0x111111, roughness: 0.7 });
+  const tie = matStd({ color: 0x8b0000, roughness: 0.4 });
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), skin);
+  head.position.y = 1.52; g.add(head);
+  const hr = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), hair);
+  hr.position.y = 1.62; hr.scale.set(1, 0.7, 1); g.add(hr);
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.46, 0.22), suit);
+  torso.position.y = 1.14; g.add(torso);
+  const tp = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.28, 0.02), tie);
+  tp.position.set(0, 1.18, 0.12); g.add(tp);
+  const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 0.18), suit);
+  pelvis.position.y = 0.86; g.add(pelvis);
+  for (const s of [-1, 1]) {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.36, 0.08), suit);
+    arm.position.set(s * 0.22, 1.16, 0); g.add(arm);
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.44, 0.1), suit);
+    leg.position.set(s * 0.09, 0.5, 0); g.add(leg);
+  }
+  const badge = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.02), matStd({ color: 0xffd000, roughness: 0.3, metalness: 0.5, emissive: 0xc9a000, emissiveIntensity: 0.3 }));
+  badge.position.set(0.1, 1.28, 0.12); g.add(badge);
+  g.visible = false;
+  world.scene.add(g);
+  world.managerMesh = g;
+  state.manager = { active: false, x: 0, z: 6.5, rot: Math.PI, walkPhase: 0, catchCd: 0 };
+}
+function startClosing() {
+  if (state.closing) return;
+  state.closing = true;
+  state.manager.active = true;
+  state.manager.x = 0; state.manager.z = 7.2; state.manager.catchCd = 0;
+  if (world.managerMesh) world.managerMesh.visible = true;
+  world.renderer.toneMappingExposure = 0.46;
+  showBanner("🌙 KAPANIŞ SAATİ! Müdür geliyor…");
+  sfx.swoosh();
+}
+function stopClosing() {
+  state.closing = false;
+  state.manager.active = false;
+  if (world.managerMesh) world.managerMesh.visible = false;
+  world.renderer.toneMappingExposure = world.exposureBase || 0.74;
+}
+function updateManager(dt) {
+  const m = state.manager;
+  if (!m.active) return;
+  let target = null, bd = 1e9;
+  for (const r of state.robots) {
+    if (r.dead || r.mode === "tea") continue;
+    const d = Math.hypot(r.x - m.x, r.z - m.z);
+    if (d < bd) { bd = d; target = r; }
+  }
+  if (target) {
+    const dx = target.x - m.x, dz = target.z - m.z, dist = Math.hypot(dx, dz) || 0.001;
+    const sp = 2.35 * dt;
+    m.x += (dx / dist) * Math.min(sp, dist);
+    m.z += (dz / dist) * Math.min(sp, dist);
+    m.rot = Math.atan2(dx, dz);
+    m.walkPhase += dt * 10;
+    m.catchCd -= dt;
+    if (dist < 0.75 && m.catchCd <= 0 && !isShielded(target)) {
+      m.catchCd = 1.6;
+      const v = viewerOf(target.name);
+      v.roundGifts = 0; v.roundLikes = 0; v.roundComments = 0;
+      v.score = Math.max(0, (v.score || 0) - 20);
+      target.stun = 0.8;
+      target.mode = "stunned";
+      const ent = nearestWalkable(ENTRANCE.x + rand(-0.8, 0.8), ENTRANCE.z);
+      target.x = ent.x; target.z = ent.z;
+      showBanner(`KOVULDUN! @${target.name}`);
+      pushFeed(`<b>@${target.name}</b> müdür tarafından kovuldu`);
+      sfx.hit();
+    }
+  }
+  if (world.managerMesh) {
+    world.managerMesh.visible = true;
+    world.managerMesh.position.set(m.x, 0, m.z);
+    world.managerMesh.rotation.y = m.rot;
+  }
+}
+
+function renderGiftMap() {
+  const box = document.getElementById("giftMap");
+  if (!box) return;
+  if (!state.giftMap || !state.giftMap.length) state.giftMap = defaultGiftMap();
+  box.innerHTML = EFFECT_DEFS.map((d, i) => {
+    const row = state.giftMap.find((x) => x.kind === d.id) || { name: d.defaultName, diamonds: d.defaultDiamonds };
+    return `<div class="gift-row" data-kind="${d.id}">
+      <label>${d.label}</label>
+      <input data-f="name" value="${escapeHtml(row.name || "")}" placeholder="hediye adı" />
+      <input data-f="diamonds" type="number" min="0" value="${row.diamonds ?? d.defaultDiamonds}" />
+      <button type="button" class="test-btn" data-map-test="${d.id}">Dene</button>
+    </div>`;
+  }).join("");
+}
+function readGiftMapFromDom() {
+  const box = document.getElementById("giftMap");
+  if (!box) return;
+  const list = [];
+  box.querySelectorAll(".gift-row").forEach((row) => {
+    list.push({
+      kind: row.getAttribute("data-kind"),
+      name: row.querySelector('[data-f="name"]').value.trim(),
+      diamonds: Number(row.querySelector('[data-f="diamonds"]').value) || 0,
+    });
+  });
+  state.giftMap = list;
+  saveGiftMap();
+}
+
+function startDemo() {
+  if (state.autoDemo) return;
+  state.autoDemo = true;
+  if (!state.robots.length) seedPreview();
+  setStatus("Demo açık");
+  showSettingsMsg("Demo başladı.", true);
+  showBanner("🎬 Demo başladı");
+}
+function stopDemo() {
+  state.autoDemo = false;
+  setStatus("Demo durdu");
+  showSettingsMsg("Demo durdu.", true);
+}
+
 
 /* -------------------- audio -------------------- */
 const sfx = {
@@ -304,6 +863,12 @@ const sfx = {
   broom() { this.noise(0.22, 0.12, 180); this.tone(190, 0.18, "sawtooth", 0.07, 80); this.tone(140, 0.16, "triangle", 0.05, 60); },
   bleach() { this.noise(0.28, 0.14, 900); this.tone(880, 0.12, "sine", 0.05, 1400); this.tone(220, 0.2, "triangle", 0.04, 90); },
   tea() { const t = this.tNow(); this.tone(784, 0.09, "sine", 0.06); this.tone(988, 0.12, "sine", 0.05, null, t + 0.08); this.noise(0.18, 0.04, 1200, t + 0.04); },
+  dance() {
+    const t0 = this.tNow();
+    const notes = [262, 330, 392, 523, 392, 330, 349, 440, 523, 659];
+    notes.forEach((f, i) => this.tone(f, 0.14, i % 2 ? "triangle" : "square", 0.05, null, t0 + i * 0.11));
+    this.noise(0.3, 0.03, 1800, t0);
+  },
   swan() { const t = this.tNow(); this.tone(280, 0.22, "sawtooth", 0.1, 180); this.tone(210, 0.28, "square", 0.08, 140, t + 0.16); this.noise(0.4, 0.14, 250); },
   join() { const t = this.tNow(); this.tone(523, 0.12, "triangle", 0.08); this.tone(659, 0.16, "sine", 0.07, null, t + 0.08); },
   startAmbient() {
@@ -518,6 +1083,7 @@ function initThree() {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.74;
+  world.exposureBase = 0.74;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.setClearColor(0x5e686e, 1);
@@ -541,6 +1107,7 @@ function initThree() {
   buildStore();
   buildHumans();
   buildParticles();
+  buildManager();
   window.addEventListener("resize", onResize, { passive: true });
   onResize();
 }
@@ -928,6 +1495,33 @@ function makeBroomGeo() {
   bristle.translate(0, -1.12, 0);
   return mergeGeometries([stick, head, bristle], false);
 }
+function makeVacGeo() {
+  const body = new THREE.BoxGeometry(0.22, 0.28, 0.22);
+  body.translate(0, -0.55, 0.06);
+  const stick = new THREE.CylinderGeometry(0.02, 0.02, 0.7, 6);
+  stick.translate(0, -0.1, 0);
+  const head = new THREE.BoxGeometry(0.28, 0.06, 0.16);
+  head.translate(0, -0.72, 0.02);
+  return mergeGeometries([body, stick, head], false);
+}
+function makeMachineGeo() {
+  const body = new THREE.BoxGeometry(0.34, 0.32, 0.3);
+  body.translate(0, 0.22, 0);
+  const pad = new THREE.CylinderGeometry(0.2, 0.2, 0.08, 10);
+  pad.translate(0, 0.04, 0);
+  const handle = new THREE.CylinderGeometry(0.02, 0.02, 0.7, 5);
+  handle.translate(0, 0.55, -0.08);
+  return mergeGeometries([body, pad, handle], false);
+}
+function makeMegaGeo() {
+  const body = new THREE.BoxGeometry(0.5, 0.42, 0.4);
+  body.translate(0, 0.28, 0);
+  const pad = new THREE.CylinderGeometry(0.28, 0.28, 0.1, 10);
+  pad.translate(0, 0.05, 0);
+  const mast = new THREE.CylinderGeometry(0.03, 0.03, 0.7, 6);
+  mast.translate(0, 0.62, 0);
+  return mergeGeometries([body, pad, mast], false);
+}
 function makeTeaTableGeo() {
   const top = new THREE.CylinderGeometry(0.42, 0.42, 0.045, 12);
   top.translate(0, 0.44, 0);
@@ -962,6 +1556,9 @@ function buildHumans() {
     shoeR: instanced(new THREE.BoxGeometry(0.11, 0.07, 0.18).translate(0, 0, 0.03), shoeMat, MAX_ROBOTS, "shoeR"),
     mop: instanced(makeMopGeo(), mopMat, MAX_ROBOTS, "mop"),
     broom: instanced(makeBroomGeo(), matStd({ color: 0x8d6e3c, roughness: 0.55, metalness: 0.04 }), MAX_ROBOTS, "broom"),
+    vac: instanced(makeVacGeo(), matStd({ color: 0x37474f, roughness: 0.4, metalness: 0.25 }), MAX_ROBOTS, "vac"),
+    machine: instanced(makeMachineGeo(), matStd({ color: 0x1565c0, roughness: 0.4, metalness: 0.2 }), MAX_ROBOTS, "machine"),
+    mega: instanced(makeMegaGeo(), matStd({ color: 0xff8f00, roughness: 0.35, metalness: 0.3, emissive: 0xff6f00, emissiveIntensity: 0.15 }), MAX_ROBOTS, "mega"),
     cup: instanced(makeCupGeo(), matStd({ color: 0xf2efe8, roughness: 0.35, metalness: 0.08, emissive: 0x3d2a12, emissiveIntensity: 0.05 }), MAX_ROBOTS, "cup"),
     shield: instanced(new THREE.TorusGeometry(0.38, 0.03, 6, 16), matStd({ color: 0xffe082, roughness: 0.3, metalness: 0.4, emissive: 0xffc107, emissiveIntensity: 0.55, transparent: true, opacity: 0.8 }), MAX_ROBOTS, "shield"),
   };
@@ -986,12 +1583,17 @@ function buildHumans() {
   hatGeo.translate(0, 0.05, 0);
   world.hats = instanced(hatGeo, matStd({ color: 0xffffff, roughness: 0.6, metalness: 0.05 }), MAX_ROBOTS, "hats");
 
+  world.avatarSprites = []; world.hpSprites = [];
   for (let i = 0; i < MAX_ROBOTS; i++) {
     const name = makeNameSprite("izleyici");
     name.visible = false; world.scene.add(name); world.nameSprites[i] = name;
     const bubble = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, opacity: 0 }));
     bubble.scale.set(0.95, 0.36, 1); bubble.visible = false;
     world.scene.add(bubble); world.bubbleSprites[i] = bubble;
+    const av = new THREE.Sprite(new THREE.SpriteMaterial({ map: initialsTexture("?"), transparent: true, depthWrite: false }));
+    av.scale.set(0.36, 0.36, 1); av.visible = false; world.scene.add(av); world.avatarSprites[i] = av;
+    const hp = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeHpTexture(HP_MAX), transparent: true, depthWrite: false }));
+    hp.scale.set(0.5, 0.12, 1); hp.visible = false; world.scene.add(hp); world.hpSprites[i] = hp;
   }
 }
 
@@ -1106,9 +1708,22 @@ function steerToward(r, tx, tz, speed, dt) {
 }
 
 function updateAI(r, dt) {
+  if (r.dead) {
+    r.deadT -= dt;
+    r.moving = false;
+    r.sitY = Math.min(0.72, (r.sitY || 0) + dt * 1.4);
+    if (r.deadT <= 0) removeDead(r);
+    return;
+  }
+  if (r.dirtCd > 0) r.dirtCd -= dt;
+  if (r.team === "red" && r.mode !== "tea") {
+    r.redAcc = (r.redAcc || 0) + dt;
+    if (r.redAcc > 2.8) { r.redAcc = 0; if (r.moving) dropDirtNear(r); }
+  }
   if (r.broomT > 0) {
     r.broomT -= dt;
-    if (state.messes.length && Math.random() < 0.2) cleanAllInRadius(r.x, r.z, 2.2, 10);
+    const tl = TOOL_TIERS[r.tool || 0];
+    if (state.messes.length && Math.random() < 0.2) cleanAllInRadius(r.x, r.z, 2.2 * tl.radius, 10 * tl.power);
   }
   if (r.atkCd > 0) r.atkCd -= dt;
   if (r.likeStack > 0) r.likeStack = Math.max(0, r.likeStack - dt * 0.22);
@@ -1143,9 +1758,20 @@ function updateAI(r, dt) {
     if (r.stun <= 0) r.mode = "wander";
     return;
   }
+  if (r.danceT > 0) {
+    r.danceT -= dt;
+    r.moving = false;
+    r.mode = "dance";
+    r.hop = 0.06 + Math.abs(Math.sin(state.time * 11)) * 0.12;
+    r.rot += dt * 2.4;
+    if (Math.random() < 0.22) spawnParticles(r.x, 1.3, r.z, 2, 0xffd000, 0.8, 2);
+    if (r.danceT <= 0) { r.mode = "wander"; r.hop = 0; const p = randomArenaPoint(); r.tx = p.x; r.tz = p.z; }
+    return;
+  }
   if (r.boostT > 0) r.boostT -= dt;
   const likeMul = 1 + Math.min(1.1, (r.likeStack || 0) * 0.16);
-  const spd = (r.speed || 1.45) * (r.boostT > 0 ? 1.55 : 1) * likeMul * (r.mode === "flee" || r.mode === "attack" ? 1.55 : 1);
+  const toolSp = (TOOL_TIERS[r.tool || 0] || TOOL_TIERS[0]).speed;
+  const spd = (r.speed || 1.45) * (r.boostT > 0 ? 1.55 : 1) * likeMul * toolSp * (r.mode === "flee" || r.mode === "attack" ? 1.55 : 1);
 
   if (r.mode === "enter") {
     const d = steerToward(r, r.tx, r.tz, spd, dt);
@@ -1217,37 +1843,45 @@ function syncHumans() {
   world.crowns.count = n;
   world.hats.count = n;
   if (H.broom) H.broom.count = n;
+  if (H.vac) H.vac.count = n;
+  if (H.machine) H.machine.count = n;
+  if (H.mega) H.mega.count = n;
   if (H.cup) H.cup.count = n;
   if (H.shield) H.shield.count = n;
   for (let i = 0; i < n; i++) {
     const r = state.robots[i];
     const o = r.outfit;
     const sitting = r.mode === "tea" || (r.teaT || 0) > 0;
+    const dancing = r.mode === "dance" || (r.danceT || 0) > 0;
+    const downed = r.dead || (r.stun > 0 && (r.hp ?? HP_MAX) < HP_MAX);
     const hasBroom = (r.broomT || 0) > 0;
-    const walking = r.moving && !sitting ? 1 : 0;
-    const swing = Math.sin(r.walkPhase) * 0.72 * walking;
-    const swingO = sitting ? 1.15 : -swing;
-    const bob = Math.abs(Math.sin(r.walkPhase)) * 0.03 * walking;
+    const walking = r.moving && !sitting && !dancing && !downed ? 1 : 0;
+    const swing = Math.sin(r.walkPhase) * 0.95 * walking;
+    const swingO = sitting ? 1.15 : (dancing ? -2.1 + Math.sin(state.time * 10) * 0.5 : -swing);
+    const bob = Math.abs(Math.sin(r.walkPhase)) * 0.045 * walking + (dancing ? Math.abs(Math.sin(state.time * 11)) * 0.05 : 0);
     const yaw = r.rot || 0;
-    const x = r.x, z = r.z, y = bob + (r.hop || 0) - (r.sitY || 0);
+    const bodyRx = r.dead ? 1.2 : (r.stun > 0 ? 0.55 : 0);
+    const x = r.x, z = r.z, y = bob + (r.hop || 0) - (r.sitY || 0) - (r.dead ? 0.15 : 0);
     const cleaning = r.cleaning > 0 || r.mode === "attack" || hasBroom;
-    const mopAngle = cleaning ? -0.95 + Math.sin(state.time * (hasBroom ? 8 : 10)) * 0.28 : -0.55;
-    const armR = sitting ? -0.35 : (r.mode === "attack" ? -1.1 + Math.sin(state.time * 14) * 0.4 : (cleaning ? mopAngle : swingO));
+    const mopAngle = cleaning ? -0.95 + Math.sin(state.time * (hasBroom ? 8 : 10)) * 0.4 : -0.55;
+    const armR = sitting ? -0.35 : (dancing ? -2.2 + Math.sin(state.time * 10 + 1) * 0.5 : (r.mode === "attack" ? -1.25 + Math.sin(state.time * 16) * 0.5 : (cleaning ? mopAngle : swingO)));
     const yawOff = (lx, ly, lz) => {
       const ca = Math.cos(yaw), sa = Math.sin(yaw);
       return [x + lx * ca - lz * sa, y + ly, z + lx * sa + lz * ca];
     };
     const limbEnd = (lx, ly, lz, rotX, length) => yawOff(lx, ly - length * Math.cos(rotX), lz - length * Math.sin(rotX));
-    setInst(H.head, i, x, y + 1.48, z, 1, 1, 1, 0, yaw, 0, o.skin);
-    setInst(H.hair, i, x, y + 1.58, z, 1.05, 1, 1.05, 0, yaw, 0, o.hair);
-    setInst(H.torso, i, x, y + 1.16, z, 1, 1, 1, 0, yaw, 0, o.top);
-    setInst(H.pelvis, i, x, y + 0.92, z, 1, o.shorts ? 0.8 : 1, 1, 0, yaw, 0, o.bottom);
+    const topCol = (() => { const c = new THREE.Color(o.top); if (r.team === "red") c.lerp(new THREE.Color(0xc62828), 0.4); else if (r.team === "blue") c.lerp(new THREE.Color(0x1565c0), 0.4); return c.getHex(); })();
+    setInst(H.head, i, x, y + 1.48, z, 1, 1, 1, bodyRx, yaw, 0, o.skin);
+    setInst(H.hair, i, x, y + 1.58, z, 1.05, 1, 1.05, bodyRx, yaw, 0, o.hair);
+    setInst(H.torso, i, x, y + 1.16, z, 1, 1, 1, bodyRx, yaw, 0, topCol);
+    setInst(H.pelvis, i, x, y + 0.92, z, 1, o.shorts ? 0.8 : 1, 1, bodyRx, yaw, 0, o.bottom);
     let p = yawOff(-0.21, 1.32, 0);
-    setInst(H.armL, i, p[0], p[1], p[2], 1, 1, 1, swing, yaw, 0, o.top);
-    p = limbEnd(-0.21, 1.32, 0, swing, 0.36);
+    const armL = dancing ? -2.1 + Math.sin(state.time * 10) * 0.5 : swing;
+    setInst(H.armL, i, p[0], p[1], p[2], 1, 1, 1, armL, yaw, 0, topCol);
+    p = limbEnd(-0.21, 1.32, 0, armL, 0.36);
     setInst(H.handL, i, p[0], p[1], p[2], 1, 1, 1, 0, yaw, 0, o.skin);
     p = yawOff(0.21, 1.32, 0);
-    setInst(H.armR, i, p[0], p[1], p[2], 1, 1, 1, armR, yaw, 0, o.top);
+    setInst(H.armR, i, p[0], p[1], p[2], 1, 1, 1, armR, yaw, 0, topCol);
     p = limbEnd(0.21, 1.32, 0, armR, 0.36);
     setInst(H.handR, i, p[0], p[1], p[2], 1, 1, 1, 0, yaw, 0, o.skin);
     p = yawOff(-0.09, 0.86, 0);
@@ -1259,12 +1893,16 @@ function syncHumans() {
     p = limbEnd(0.09, 0.86, 0, swing, 0.42);
     setInst(H.shoeR, i, p[0], Math.max(0.05, p[1]), p[2], 1, 1, 1, 0, yaw, 0, o.shoes);
     const mopP = limbEnd(0.21, 1.32, 0, armR, 0.34);
-    if (hasBroom && !sitting) {
-      setInst(H.mop, i, 0, -10, 0, 0.001, 0.001, 0.001, 0, 0, 0, 0xc4a36a);
-      setInst(H.broom, i, mopP[0], mopP[1], mopP[2], 1, 1, 1, armR + 0.2, yaw, 0.08, 0x8d6e3c);
-    } else {
-      setInst(H.mop, i, sitting ? 0 : mopP[0], sitting ? -10 : mopP[1], sitting ? 0 : mopP[2], 1, 1, 1, armR + 0.15, yaw, 0.08, 0xc4a36a);
-      setInst(H.broom, i, 0, -10, 0, 0.001, 0.001, 0.001, 0, 0, 0, 0x8d6e3c);
+    const hide = (mesh, col) => { if (mesh) setInst(mesh, i, 0, -10, 0, 0.001, 0.001, 0.001, 0, 0, 0, col); };
+    hide(H.mop, 0xc4a36a); hide(H.broom, 0x8d6e3c); hide(H.vac, 0x37474f); hide(H.machine, 0x1565c0); hide(H.mega, 0xff8f00);
+    const tier = r.tool || 0;
+    const showTool = !sitting && !dancing && !r.dead;
+    if (showTool) {
+      if (hasBroom || tier <= 0) setInst(H.broom, i, mopP[0], mopP[1], mopP[2], hasBroom ? 1.15 : 1, hasBroom ? 1.15 : 1, hasBroom ? 1.15 : 1, armR + 0.2, yaw, 0.08, 0x8d6e3c);
+      else if (tier === 1) setInst(H.mop, i, mopP[0], mopP[1], mopP[2], 1.35, 1.2, 1.35, armR + 0.15, yaw, 0.08, 0xc4a36a);
+      else if (tier === 2) setInst(H.vac, i, mopP[0], mopP[1], mopP[2], 1, 1, 1, armR + 0.1, yaw, 0, 0x37474f);
+      else if (tier === 3) setInst(H.machine, i, x, y, z, 1, 1, 1, 0, yaw, 0, 0x1565c0);
+      else setInst(H.mega, i, x, y, z, 1, 1, 1, 0, yaw, 0, 0xff8f00);
     }
     if (sitting) {
       const cupP = limbEnd(0.21, 1.22, 0.08, -0.2, 0.28);
@@ -1279,15 +1917,37 @@ function syncHumans() {
     setInst(world.crowns, i, x, y + (isKing ? 1.92 : -10), z, isKing ? 1 : 0.001, isKing ? 1 : 0.001, isKing ? 1 : 0.001, 0, state.time * 2, 0, 0xffd000);
     setInst(world.hats, i, x, y + (r.hasHat && !isKing ? 1.70 : -10), z, 1, 1, 1, 0, yaw, 0, r.hatColor || 0x1565c0);
 
+    const headLift = isKing ? 0.16 : 0;
+    const av = world.avatarSprites[i];
+    r.avatarSprite = av;
+    if (av) {
+      av.visible = !r.dead;
+      av.position.set(x, 1.92 + y + headLift, z);
+      if (!r.avatarReady) applyAvatar(r, r.avatarUrl);
+    }
+    const hpS = world.hpSprites[i];
+    if (hpS) {
+      hpS.visible = !r.dead;
+      hpS.position.set(x, 2.14 + y + headLift, z);
+      const hv = r.hp ?? HP_MAX;
+      if (r.hpDirty || hpS.userData.hp !== hv) {
+        const tex = makeHpTexture(hv);
+        const prev = hpS.material.map;
+        hpS.material.map = tex; hpS.material.needsUpdate = true;
+        hpS.userData.hp = hv; r.hpDirty = false;
+        if (prev && prev !== tex) prev.dispose();
+      }
+    }
     const spr = world.nameSprites[i];
     spr.visible = true;
-    spr.position.set(x, 1.78 + y + (isKing ? 0.16 : 0), z);
-    if (spr.userData.label !== "@" + r.name.replace(/^@/, "").slice(0, 16)) {
+    spr.position.set(x, 2.28 + y + headLift, z);
+    const want = "@" + r.name.replace(/^@/, "").slice(0, 16) + (r.team ? (r.team === "red" ? " 🔴" : " 🔵") : "");
+    if (spr.userData.label !== want) {
       const neu = makeNameSprite(r.name);
       spr.material.map.dispose();
       spr.material.map = neu.material.map;
       spr.material.needsUpdate = true;
-      spr.userData.label = neu.userData.label;
+      spr.userData.label = want;
       neu.material.dispose();
     }
     const bub = world.bubbleSprites[i];
@@ -1295,13 +1955,15 @@ function syncHumans() {
     applyBubble(r);
     if (r.bubbleT > 0) {
       bub.visible = true;
-      bub.position.set(x, 2.18 + y, z);
+      bub.position.set(x, 2.55 + y, z);
       bub.material.opacity = Math.min(clamp(r.bubbleAge / 0.25, 0, 1), clamp(r.bubbleT / 0.45, 0, 1));
     } else { bub.visible = false; bub.material.opacity = 0; }
   }
   for (let i = n; i < MAX_ROBOTS; i++) {
     if (world.nameSprites[i]) world.nameSprites[i].visible = false;
     if (world.bubbleSprites[i]) world.bubbleSprites[i].visible = false;
+    if (world.avatarSprites && world.avatarSprites[i]) world.avatarSprites[i].visible = false;
+    if (world.hpSprites && world.hpSprites[i]) world.hpSprites[i].visible = false;
   }
   for (const mesh of Object.values(H)) { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
   world.crowns.instanceMatrix.needsUpdate = true;
@@ -1381,7 +2043,8 @@ function spawnMess(kind, at) {
   const mesh = makeMessMesh(type);
   mesh.position.x = p.x; mesh.position.z = p.z;
   world.scene.add(mesh);
-  const mess = { type, x: p.x, z: p.z, mesh, dirt: type === "puddle" || type === "milk" ? 8 : 5 };
+  const dirt = type === "puddle" || type === "milk" ? 8 : 5;
+  const mess = { type, x: p.x, z: p.z, mesh, dirt, maxDirt: dirt };
   state.messes.push(mess);
   recomputeClean();
   return mess;
@@ -1409,12 +2072,19 @@ function startWave() {
   state.waveDirt = Math.max(totalDirt() * 1.6, 24);
   recomputeClean();
 }
-function cleanMess(mess, power = 5) {
+function cleanMess(mess, power = 5, cleaner) {
   if (!mess) return false;
+  mess.maxDirt = mess.maxDirt || mess.dirt || 5;
   mess.dirt -= power;
-  spawnParticles(mess.x, 0.2, mess.z, 8, 0xc8f4ff, 1.2);
+  spawnParticles(mess.x, 0.22, mess.z, 8, 0xc8f4ff, 1.2, 2.2);
+  spawnParticles(mess.x, 0.16, mess.z, 6, 0xf5f5f0, 0.7, 2.6); // foam
+  if (mess.mesh) {
+    const k = clamp(mess.dirt / mess.maxDirt, 0.18, 1);
+    mess.mesh.scale.setScalar(k);
+  }
+  if (cleaner && cleaner.team === "blue") addTeamScore("blue", 1);
   if (mess.dirt <= 0) {
-    spawnParticles(mess.x, 0.25, mess.z, 14, 0xfff4a8, 1.6);
+    spawnParticles(mess.x, 0.25, mess.z, 14, 0xfff4a8, 1.6, 2.4);
     removeMess(mess); addScore(15); sfx.pop(); recomputeClean();
     return true;
   }
@@ -1439,15 +2109,27 @@ function cleanAllInRadius(x, z, radius, power = 20) {
 
 function spawnRobot(name, comment, opts = {}) {
   const key = normUser(name);
+  const v = viewerOf(key);
   let r = state.robots.find((o) => o.name.toLowerCase() === key.toLowerCase());
   if (r) {
     r.last = state.time;
+    if (r.dead) {
+      r.dead = false; r.deadT = 0; r.hp = HP_MAX; r.hpDirty = true;
+      r.stun = 0; r.mode = "enter";
+      r.x = ENTRANCE.x + rand(-0.6, 0.6); r.z = ENTRANCE.z;
+      const dest = nearestWalkable(rand(-3, 3), rand(-3, 1)); r.tx = dest.x; r.tz = dest.z;
+    }
+    if (opts.avatar) applyAvatar(r, opts.avatar);
     if (comment) showBubble(r, comment);
     return r;
   }
   if (state.robots.length >= MAX_ROBOTS) {
     r = state.robots.slice().sort((a, b) => a.last - b.last)[0];
     r.name = key; r.outfit = outfitFor(key); r.last = state.time;
+    r.dead = false; r.hp = HP_MAX; r.hpDirty = true; r.danceT = 0;
+    assignTeam(r, opts.team || v.team);
+    r.tool = v.tool || 0; r.title = v.title || "Çırak";
+    if (opts.avatar) applyAvatar(r, opts.avatar); else applyAvatar(r, null);
     if (comment) showBubble(r, comment);
     return r;
   }
@@ -1460,10 +2142,14 @@ function spawnRobot(name, comment, opts = {}) {
     idleT: 0, stun: 0, kx: 0, kz: 0, boostT: 0, hasHat: false, hatColor: 0x1565c0,
     targetR: null, attackKind: null, fleeT: 0, hop: 0,
     teaT: 0, shieldT: 0, broomT: 0, atkCd: 0, likeStack: 0, sitY: 0,
+    hp: HP_MAX, hpDirty: true, dead: false, deadT: 0, danceT: 0, dirtCd: 0,
+    team: "", tool: v.tool || 0, title: v.title || "Çırak", avatarUrl: opts.avatar || "",
   };
+  assignTeam(r, opts.team || v.team);
   const dest = nearestWalkable(rand(-3, 3), rand(-3, 1));
   r.tx = dest.x; r.tz = dest.z;
   state.robots.push(r);
+  applyAvatar(r, opts.avatar || null);
   if (comment) showBubble(r, comment);
   return r;
 }
@@ -1504,31 +2190,31 @@ function knockback(victim, from, force) {
 }
 
 function performHit(attacker, victim, kind) {
-  if (isShielded(victim)) {
-    sfx.tea();
-    spawnParticles(victim.x, 1.2, victim.z, 10, 0xffe082, 1.3, 3);
-    showBanner(`🍵 @${victim.name} molada korunuyor!`);
-    return;
-  }
-  sfx.hit();
+  if (!victim || victim.dead) return;
   state.camShake = kind === "boss" || kind === "store" ? 0.7 : 0.35;
-  const took = stealPoints(attacker, victim, kind === "boss" ? 80 : kind === "cart" ? 45 : 22);
-  knockback(victim, attacker, kind === "boss" ? 8 : kind === "cart" ? 6 : 4.2);
+  const hit = applyDamage(victim, attacker, kind || "mop");
+  if (!hit) return;
+  if (!victim.dead) {
+    const took = stealPoints(attacker, victim, kind === "boss" ? 80 : kind === "cart" ? 45 : 22);
+    knockback(victim, attacker, kind === "boss" ? 8 : kind === "cart" ? 6 : 4.2);
+    showBanner(`@${attacker.name}, @${victim.name}'ye saldırdı!  (−${took})  ${victim.hp}/${HP_MAX}`, true);
+    pushFeed(`<b>@${attacker.name}</b> saldırdı → @${victim.name} (−${took})`);
+  }
   attacker.cleaning = 0.25;
-  showBanner(`@${attacker.name}, @${victim.name}'ye saldırdı!  (−${took})`, true);
-  pushFeed(`<b>@${attacker.name}</b> saldırdı → @${victim.name} (−${took})`);
+  if (attacker.team === "red") dropDirtNear(victim);
   if (kind === "cart") {
     for (const o of state.robots) {
-      if (o === attacker || o === victim) continue;
+      if (o === attacker || o === victim || o.dead) continue;
       if (Math.hypot(o.x - attacker.x, o.z - attacker.z) < 3.2) {
-        knockback(o, attacker, 4);
-        stealPoints(attacker, o, 15);
+        applyDamage(o, attacker, "cart");
+        if (!o.dead) { knockback(o, attacker, 4); stealPoints(attacker, o, 15); }
       }
     }
   }
 }
 
 function startAttack(attacker, kind) {
+  if (attacker) { attacker.danceT = 0; attacker.teaT = 0; attacker.shieldT = 0; attacker.sitY = 0; }
   if (kind === "store" || kind === "boss") {
     sfx.swoosh();
     const force = kind === "store" ? 9 : 6.5;
@@ -1539,6 +2225,8 @@ function startAttack(attacker, kind) {
     for (const o of state.robots) {
       if (o === attacker) continue;
       if (isShielded(o)) { spawnParticles(o.x, 1.2, o.z, 6, 0xffe082, 1.1, 2.5); continue; }
+      applyDamage(o, attacker, kind);
+      if (o.dead) continue;
       knockback(o, attacker, force);
       stealPoints(attacker, o, steal);
       o.mode = "flee"; o.fleeT = 1.6;
@@ -1580,7 +2268,7 @@ function spawnSplash(x, z, radius = 3.2) {
 }
 function startTeaBreak(host) {
   const p = nearestWalkable(host.x, host.z);
-  const guests = state.robots.filter((o) => o !== host && Math.hypot(o.x - host.x, o.z - host.z) < 3.3);
+  const guests = state.robots.filter((o) => o !== host && !o.dead && Math.hypot(o.x - host.x, o.z - host.z) < 3.3);
   const party = [host, ...guests.slice(0, 3)];
   const set = { x: p.x, z: p.z, life: 10, n: party.length };
   state.teaSets.push(set);
@@ -1663,9 +2351,7 @@ function applyGiftEffect(r, info, diamonds) {
       break;
     case "heal":
       r.stun = 0; r.boostT = Math.max(r.boostT, 2);
-      spawnParticles(r.x, 1.2, r.z, 16, 0xff8aa0, 1.2);
-      sfx.chime();
-      showBanner(`💛 @${r.name} iyileşti`);
+      healRobot(r, 2);
       break;
     case "perfume":
       spawnParticles(r.x, 1, r.z, 22, 0xce93d8, 1.1);
@@ -1693,7 +2379,10 @@ function applyGiftEffect(r, info, diamonds) {
       startTeaBreak(r);
       break;
     case "swan-mess":
-      floodFloor(r);
+      startDisaster(r, "swan");
+      break;
+    case "dance":
+      startDance(r);
       break;
     case "speed":
       r.boostT = 8;
@@ -1718,7 +2407,7 @@ function applyGiftEffect(r, info, diamonds) {
       startAttack(r, "cart");
       break;
     case "attack-boss":
-      startAttack(r, "boss");
+      startDisaster(r, "galaxy");
       break;
     case "attack-store":
       startAttack(r, "store");
@@ -1775,9 +2464,13 @@ function pushFeed(html) {
   const item = document.createElement("div");
   item.className = "item"; item.innerHTML = html;
   el.feed.prepend(item);
-  while (el.feed.children.length > 5) el.feed.lastChild.remove();
+  while (el.feed.children.length > 3) el.feed.lastChild.remove();
 }
 function showBanner(text, attack) {
+  // During KURTAR / rulet the shared guide slot is already in use — keep text in the feed only.
+  if (state.disaster.active || state.roulette.active) return;
+  if (!el.eventBanner) return;
+  if (el.guideMain) el.guideMain.hidden = true;
   el.eventBanner.hidden = false;
   el.eventBanner.textContent = text;
   el.eventBanner.classList.toggle("attack", !!attack);
@@ -1809,41 +2502,72 @@ function updateKing() {
   else state.kingName = name;
 }
 
+function avatarFrom(data) {
+  return data?.avatar || data?.profilePictureUrl || data?.profileImageUrl || null;
+}
+
 function onLike(data) {
   const user = data.user || data.nickname || "izleyici";
-  const count = Math.max(1, Number(data.count) || 1);
+  const count = Math.max(1, Number(data.count || data.likeCount || data.likeCountChange || 1) || 1);
   const v = viewerOf(user);
   v.likes += count; v.roundLikes += count; v.score += count;
+  addContrib(v, count * 0.5);
   addScore(count);
-  const r = findRobot(user);
-  if (r) {
-    r.boostT = Math.min(12, (r.boostT || 0) + 1.2 + Math.min(count, 10) * 0.35);
-    r.likeStack = Math.min(8, (r.likeStack || 0) + 1);
-    const times = Math.min(4, 1 + Math.floor(count / 8));
-    for (let i = 0; i < times; i++) cleanNearest(r.x, r.z, 3.2, 7);
-    sfx.sparkle();
-    pushFeed(`<b>@${normUser(user)}</b> ${count} beğeni · hızlandı`);
-  } else {
-    sfx.pop();
-    pushFeed(`<b>@${normUser(user)}</b> ${count} beğeni · yarış`);
+  state.totalLikes += count;
+  const r = spawnRobot(user, "", { avatar: avatarFrom(data) });
+  r.boostT = Math.min(12, (r.boostT || 0) + 1.2 + Math.min(count, 10) * 0.35);
+  r.likeStack = Math.min(8, (r.likeStack || 0) + 1);
+  const tool = TOOL_TIERS[r.tool || 0];
+  const times = Math.min(4, 1 + Math.floor(count / 8));
+  for (let i = 0; i < times; i++) cleanNearest(r.x, r.z, 3.2 * tool.radius, 7 * tool.power, r);
+  sfx.sparkle();
+  pushFeed(`<b>@${normUser(user)}</b> ${count} beğeni · hızlandı`);
+  while (state.totalLikes >= LIKE_EVERY) {
+    state.totalLikes -= LIKE_EVERY;
+    startRoulette();
   }
+  savePlayersSoon();
 }
 function onChat(data) {
   const user = data.user || data.nickname || "izleyici";
   const comment = data.comment || data.msg || "";
   const v = viewerOf(user);
   v.comments += 1; v.roundComments += 1; v.score += 2;
+  addContrib(v, 2);
   const who = normUser(user);
+  const av = avatarFrom(data);
   if (isJoinCmd(comment)) {
-    const r = spawnRobot(user, "Katıldım!");
+    const r = spawnRobot(user, "Katıldım!", { avatar: av });
     sfx.join();
-    showBanner(`👋 @${who} katıldı!`);
+    showBanner(`👋 @${who} katıldı! (${r.team === "red" ? "🔴 Kırmızı" : "🔵 Mavi"})`);
     pushFeed(`<b>@${who}</b> oyuna katıldı`);
+    savePlayersSoon();
+    return;
+  }
+  const team = isTeamCmd(comment);
+  if (team) {
+    const r = findRobot(user);
+    if (!r) { pushFeed(`<b>@${who}</b> takım — önce <b>katıl</b> yaz`); return; }
+    assignTeam(r, team);
+    showBubble(r, team === "red" ? "Kırmızı!" : "Mavi!");
+    showBanner((team === "red" ? "🔴 " : "🔵 ") + `@${who} ${team === "red" ? "kırmızı" : "mavi"} takıma geçti`);
+    savePlayersSoon();
+    return;
+  }
+  if (isDirtyCmd(comment)) {
+    const r = findRobot(user);
+    if (!r || r.dead) { pushFeed(`<b>@${who}</b> kirlet — önce <b>katıl</b> yaz`); return; }
+    if ((r.dirtCd || 0) > 0) { showBubble(r, "Biraz bekle…"); return; }
+    r.dirtCd = 5;
+    dropDirtNear(r);
+    showBubble(r, "Kirlettim!");
+    showBanner(`💩 @${who} etrafa kir bıraktı`);
+    pushFeed(`<b>@${who}</b> kirletti`);
     return;
   }
   if (isAttackCmd(comment)) {
     const r = findRobot(user);
-    if (!r) {
+    if (!r || r.dead) {
       pushFeed(`<b>@${who}</b> saldır — önce <b>katıl</b> yaz`);
       return;
     }
@@ -1855,6 +2579,10 @@ function onChat(data) {
     const near = nearestRival(r);
     if (!near) { showBubble(r, "Rakip yok"); return; }
     r.atkCd = 8;
+    r.danceT = 0;
+    r.teaT = 0;
+    r.shieldT = 0;
+    r.sitY = 0;
     r.mode = "attack";
     r.targetR = near;
     r.attackKind = "mop";
@@ -1867,7 +2595,7 @@ function onChat(data) {
   const existing = findRobot(user);
   if (existing) {
     showBubble(existing, comment);
-    if (/temiz|supur|sil|vakum/i.test(foldTr(comment))) { existing.mode = "clean"; cleanNearest(existing.x, existing.z, 3.5, 8); }
+    if (/temiz|supur|sil|vakum/i.test(foldTr(comment))) { existing.mode = "clean"; cleanNearest(existing.x, existing.z, 3.5, 8, existing); }
   }
   pushFeed(`<b>@${who}</b> ${escapeHtml(comment)}`);
 }
@@ -1875,27 +2603,26 @@ function onShare(data) {
   const user = data.user || data.nickname || "izleyici";
   const v = viewerOf(user);
   v.shares += 1; v.score += 12;
-  const r = findRobot(user);
-  if (r) {
-    r.boostT = 10;
-    cleanAllInRadius(r.x, r.z, 3.5, 12);
-    sfx.vacuum();
-    showBanner(`🔁 @${normUser(user)} paylaştı — temizlik güçlendirici!`);
-  }
+  addContrib(v, 8);
+  const r = spawnRobot(user, "", { avatar: avatarFrom(data) });
+  r.boostT = 10;
+  cleanAllInRadius(r.x, r.z, 3.5, 12);
+  sfx.vacuum();
+  showBanner(`🔁 @${normUser(user)} paylaştı — temizlik güçlendirici!`);
   pushFeed(`<b>@${normUser(user)}</b> paylaştı`);
 }
 function onFollow(data) {
   const user = data.user || data.nickname || "izleyici";
   const v = viewerOf(user);
   v.follows += 1; v.score += 8;
-  const r = findRobot(user);
-  if (r) {
-    r.hasHat = true;
-    r.hatColor = pick([0x1565c0, 0xc62828, 0x2e7d32, 0x6a1b9a, 0xf9a825]);
-    sfx.crown();
-    showBanner(`👤 @${normUser(user)} takip etti — şapka kazandı!`);
-  }
+  addContrib(v, 6);
+  const r = spawnRobot(user, "Takip ettim!", { avatar: avatarFrom(data) });
+  r.hasHat = true;
+  r.hatColor = pick([0x1565c0, 0xc62828, 0x2e7d32, 0x6a1b9a, 0xf9a825]);
+  sfx.crown();
+  showBanner(`👤 @${normUser(user)} takip etti — katıldı ve şapka kazandı!`);
   pushFeed(`<b>@${normUser(user)}</b> takip etti`);
+  savePlayersSoon();
 }
 function onMember(data) {
   const user = data.user || data.nickname || "izleyici";
@@ -1907,16 +2634,23 @@ function onGift(data) {
   const name = data.giftName || "hediye";
   const v = viewerOf(user);
   v.diamonds += diamonds; v.roundGifts += diamonds; v.score += diamonds * 2;
-  const r = spawnRobot(user, data.comment);
+  addContrib(v, diamonds);
+  const r = spawnRobot(user, data.comment, { avatar: avatarFrom(data) });
   addScore(20 + diamonds);
   if (state.combo.user === v.name.toLowerCase() && state.combo.t > 0) state.combo.n += 1;
   else { state.combo.user = v.name.toLowerCase(); state.combo.n = 1; }
   state.combo.t = 6;
   showCombo(state.combo.n, v.name);
   const info = resolveGift(name, diamonds, data.giftId);
-  applyGiftEffect(r, info, diamonds);
+  if (state.disaster.active && isRescueGift(info, diamonds)) {
+    rescueDisaster(r, info);
+    if (info.kind === "broom" || info.kind === "bleach" || info.kind === "corgi") applyGiftEffect(r, info, diamonds);
+  } else {
+    applyGiftEffect(r, info, diamonds);
+  }
   updateKing();
   pushFeed(`<b>@${v.name}</b> ${info.icon || "🎁"} ${escapeHtml(info.name || name)} (${diamonds})`);
+  savePlayersSoon();
 }
 
 
@@ -1964,10 +2698,14 @@ function update(dt) {
     if (v.t >= v.life) { state.vacuum = null; beam.visible = false; }
   } else beam.visible = false;
 
-  for (const r of state.robots) {
+  for (let i = state.robots.length - 1; i >= 0; i--) {
+    const r = state.robots[i];
     if (r.bubbleT > 0) { r.bubbleT -= dt; r.bubbleAge += dt; }
     if (r.hop) r.hop = Math.max(0, r.hop - dt * 1.6);
     updateAI(r, dt);
+  }
+  for (let i = state.robots.length - 1; i >= 0; i--) {
+    if (state.robots[i].dead && (state.robots[i].deadT || 0) <= 0) removeDead(state.robots[i]);
   }
   updatePets(dt);
 
@@ -1975,6 +2713,7 @@ function update(dt) {
   else state.combo.n = 0;
 
   state.round.t -= dt;
+  if (state.round.t <= 30 && state.round.t > 0) startClosing();
   if (state.round.t <= 0) endRound();
 
   if (state.autoDemo) {
@@ -1982,14 +2721,37 @@ function update(dt) {
     if (state.demoAcc > 2.2) { state.demoAcc = 0; demoTick(); }
   }
 
+  if (state.disaster.active) {
+    state.disaster.t -= dt;
+    if (state.disaster.t <= 0) finishDisaster();
+  }
+  if (state.roulette.active) {
+    state.roulette.t -= dt;
+    const n = state.roulette.opts.length || 1;
+    state.roulette.pick = Math.floor(state.time * 9) % n;
+    if (el.rouletteItem && state.roulette.opts[state.roulette.pick]) el.rouletteItem.textContent = state.roulette.opts[state.roulette.pick].label;
+    if (state.roulette.t <= 0) finishRoulette();
+  }
+  updateManager(dt);
+  state.saveAcc += dt;
+  if (state.saveAcc > 5) { state.saveAcc = 0; flushPlayers(); }
+
   syncProps(dt);
   syncHumans();
   syncParticles();
   updateCamera(dt);
+  if (state.bannerT > 0) {
+    state.bannerT -= dt;
+    if (state.bannerT <= 0) {
+      state.bannerT = 0;
+      if (el.eventBanner) el.eventBanner.hidden = true;
+    }
+  }
   syncHud();
 }
 
 function endRound() {
+  stopClosing();
   let mvp = null, best = -1;
   for (const v of state.viewers.values()) {
     const s = v.roundGifts * 2 + v.roundLikes + v.roundComments * 2;
@@ -2039,29 +2801,52 @@ function syncHud() {
   el.cleanVal.textContent = c + "%";
   el.cleanBar.style.transform = `scaleX(${clamp(c / 100, 0, 1)})`;
   const sec = Math.max(0, Math.ceil(state.round.t));
-  el.roundChip.textContent = `Raunt ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
-  renderList(el.listGifts, topList("diamonds"), "diamonds");
-  renderList(el.listLikes, topList("likes"), "likes");
-  renderList(el.listChats, topList("comments"), "comments");
+  el.roundChip.textContent = (state.closing ? "Kapanış " : "Raunt ") + `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+  const BOARD_PAGES = [
+    { title: "👑 Top Hediye", key: "diamonds" },
+    { title: "❤️ Top Beğeni", key: "likes" },
+    { title: "💬 Top Yorum", key: "comments" },
+    { title: "⚔️ Top Eleyen", key: "kills" },
+  ];
+  const bp = BOARD_PAGES[Math.floor(state.time / 5) % BOARD_PAGES.length];
+  if (el.boardTitle) el.boardTitle.textContent = bp.title;
+  if (el.listBoard) renderList(el.listBoard, topList(bp.key), bp.key);
 
-  state.guideT += 1 / 60;
-  // use wall clock via state.time
-  const page = Math.floor(state.time / 4);
-  el.guideLeftBody.innerHTML = ACTION_PAGES[page % ACTION_PAGES.length];
-  el.guideRightBody.innerHTML = GIFT_PAGES[page % GIFT_PAGES.length];
+  const dirtN = state.messes.length;
+  if (el.dirtVal) el.dirtVal.textContent = String(dirtN);
+  if (el.dirtBar) {
+    const cap = Math.max(8, state.waveDirt ? Math.ceil(state.waveDirt / 5) : 16, dirtN);
+    el.dirtBar.style.transform = `scaleX(${clamp(1 - dirtN / cap, 0, 1)})`;
+  }
+  if (el.blueScore) el.blueScore.textContent = String(state.teamBlue | 0);
+  if (el.redScore) el.redScore.textContent = String(state.teamRed | 0);
+  if (el.likeProg) el.likeProg.textContent = String(state.totalLikes | 0);
 
-  const tops = topList("diamonds", 2);
-  if (tops.length >= 2) {
-    const need = tops[0].diamonds - tops[1].diamonds + 1;
-    el.motivator.hidden = false;
-    el.motivator.textContent = `@${tops[1].name}, kralı geçmek için ${need} elmas daha!`;
-  } else if (tops.length === 1) {
-    el.motivator.hidden = false;
-    el.motivator.textContent = `@${tops[0].name} kral — tahtı kap!`;
-  } else el.motivator.hidden = true;
+  const slotBusy = !!(state.disaster.active || state.roulette.active || (state.bannerT > 0));
+  if (el.guideMain) el.guideMain.hidden = slotBusy;
+  if (el.rescueHud) {
+    el.rescueHud.hidden = !state.disaster.active;
+    if (state.disaster.active) {
+      const s = Math.max(0, Math.ceil(state.disaster.t));
+      el.rescueTime.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+      el.rescueBy.textContent = state.disaster.kind === "galaxy" ? `🌌 @${state.disaster.by} Galaxy gönderdi` : `🦢 @${state.disaster.by} Kuğu gönderdi`;
+      if (el.eventBanner) el.eventBanner.hidden = true;
+    }
+  }
+  if (el.roulette && state.roulette.active && el.eventBanner) el.eventBanner.hidden = true;
+
+  const page = Math.floor(state.time / 5);
+  if (el.guideMainBody && !slotBusy) el.guideMainBody.innerHTML = GUIDE_PAGES[page % GUIDE_PAGES.length];
+
+  if (el.motivator) el.motivator.hidden = true;
 }
 
-function setStatus(text) { el.statusLine.textContent = text; }
+function setStatus(text) {
+  if (el.settingsStatus) {
+    el.settingsStatus.textContent = text;
+    el.settingsStatus.classList.toggle("on", !!(state.connected || state.autoDemo));
+  }
+}
 
 function demoTick() {
   const names = ["zeyd", "elif", "mert", "ayşe", "can", "nisa", "emre", "lara"];
@@ -2073,6 +2858,8 @@ function demoTick() {
     { giftName: "Buket", value: 20 },
     { giftName: "Donat", value: 30 },
     { giftName: "Çay", value: 50 },
+    { giftName: "Genius", value: 50, giftId: 13523 },
+    { giftName: "Finger Heart", value: 5 },
     { giftName: "Hand Hearts", value: 100 },
     { giftName: "Corgi", value: 299 },
     { giftName: "Swan", value: 699 },
@@ -2080,11 +2867,13 @@ function demoTick() {
   ];
   const roll = Math.random();
   if (roll < 0.12 && outGame.length) onChat({ user: pick(outGame), comment: pick(["katıl", "Katıl!", "katılıyorum"]) });
-  else if (roll < 0.28 && inGame.length) onChat({ user: pick(inGame), comment: pick(chats) });
-  else if (roll < 0.38 && inGame.length) onChat({ user: pick(inGame), comment: pick(["saldır", "saldir"]) });
+  else if (roll < 0.2 && inGame.length) onChat({ user: pick(inGame), comment: pick(chats) });
+  else if (roll < 0.28 && inGame.length) onChat({ user: pick(inGame), comment: pick(["saldır", "saldir"]) });
+  else if (roll < 0.34 && inGame.length) onChat({ user: pick(inGame), comment: "kirlet" });
+  else if (roll < 0.4 && inGame.length) onChat({ user: pick(inGame), comment: pick(["mavi", "kırmızı"]) });
   else if (roll < 0.55 && inGame.length) onLike({ user: pick(inGame), count: 3 + (Math.random() * 14) | 0 });
   else if (roll < 0.62 && inGame.length) onShare({ user: pick(inGame) });
-  else if (roll < 0.68 && inGame.length) onFollow({ user: pick(inGame) });
+  else if (roll < 0.68 && inGame.length) onFollow({ user: pick(outGame.length ? outGame : inGame) });
   else onGift({ user: pick(inGame.length ? inGame : names), ...pick(gifts) });
 }
 
@@ -2133,8 +2922,8 @@ socket.on("status", (s) => {
   state.lastError = s.lastError;
   if (s.connected) setStatus(`${s.platform === "youtube" ? "YouTube" : "TikTok"} · @${s.handle || s.uniqueId || "canlı"}`);
   else if (s.lastError) setStatus(s.lastError);
-  else if (state.autoDemo) setStatus("Oto-Demo açık");
-  else setStatus("Hazır — bağlan veya Oto-Demo");
+  else if (state.autoDemo) setStatus("Demo açık");
+  else setStatus("Bağlı değil");
 });
 socket.on("live-event", (ev) => {
   if (ev.type === "like") onLike(ev);
@@ -2158,27 +2947,38 @@ function loadFields() {
     const s = JSON.parse(raw);
     if (s.platform) el.platform.value = s.platform;
     if (s.handle) el.handle.value = s.handle;
-    if (s.autoDemo) { el.autoDemo.checked = true; state.autoDemo = true; setStatus("Oto-Demo açık"); }
+    // autoDemo is never restored — demo starts only via Demoya Başla
   } catch {}
 }
 function saveFields() {
   try {
-    localStorage.setItem("mt-settings", JSON.stringify({ platform: el.platform.value, handle: el.handle.value, autoDemo: el.autoDemo.checked }));
+    localStorage.setItem("mt-settings", JSON.stringify({ platform: el.platform.value, handle: el.handle.value }));
   } catch {}
 }
 function bindUi() {
-  el.settingsBtn.addEventListener("click", () => { el.settings.hidden = false; sfx.click(); });
-  el.closeSettings.addEventListener("click", () => { el.settings.hidden = true; });
+  el.settingsBtn.addEventListener("click", () => { el.settings.hidden = false; renderGiftMap(); sfx.click(); });
+  el.closeSettings.addEventListener("click", () => { readGiftMapFromDom(); el.settings.hidden = true; });
   el.connectBtn.addEventListener("click", () => {
     saveFields();
     socket.emit("connect-platform", { platform: el.platform.value, handle: el.handle.value });
     showSettingsMsg("Bağlanılıyor…", true); sfx.click();
   });
   el.disconnectBtn.addEventListener("click", () => { socket.emit("disconnect-platform"); showSettingsMsg("Bağlantı kesildi.", true); });
-  el.autoDemo.addEventListener("change", () => {
-    state.autoDemo = el.autoDemo.checked; saveFields();
-    setStatus(state.autoDemo ? "Oto-Demo açık" : "Hazır — bağlan veya Oto-Demo");
-  });
+  if (el.demoStartBtn) el.demoStartBtn.addEventListener("click", () => { startDemo(); sfx.click(); });
+  if (el.demoStopBtn) el.demoStopBtn.addEventListener("click", () => { stopDemo(); sfx.click(); });
+  const mapBox = document.getElementById("giftMap");
+  if (mapBox) {
+    mapBox.addEventListener("change", () => readGiftMapFromDom());
+    mapBox.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-map-test]");
+      if (!btn) return;
+      readGiftMapFromDom();
+      const kind = btn.getAttribute("data-map-test");
+      const row = state.giftMap.find((x) => x.kind === kind) || {};
+      onGift({ user: "zeyd", giftName: row.name || kind, value: row.diamonds || 1, giftId: kind === "dance" ? 13523 : undefined });
+      showSettingsMsg("Efekt denendi.", true);
+    });
+  }
   const testGrid = document.getElementById("testGrid");
   if (testGrid) {
     testGrid.addEventListener("click", (e) => {
@@ -2189,10 +2989,18 @@ function bindUi() {
       if (kind === "buket") onGift({ user: "zeyd", giftName: "Buket", value: 20 });
       else if (kind === "donat") onGift({ user: "elif", giftName: "Donat", value: 30 });
       else if (kind === "cay") onGift({ user: "mert", giftName: "Çay", value: 50 });
+      else if (kind === "genius") onGift({ user: "zeyd", giftName: "Genius", value: 50, giftId: 13523 });
+      else if (kind === "corgi") onGift({ user: "can", giftName: "Corgi", value: 299 });
       else if (kind === "kugu") onGift({ user: "ayşe", giftName: "Swan", value: 699, giftId: 5897 });
+      else if (kind === "galaxy") onGift({ user: "mert", giftName: "Galaxy", value: 1000 });
       else if (kind === "katil") onChat({ user: pick(["nisa", "emre", "lara"]), comment: "katıl" });
       else if (kind === "saldir") onChat({ user: "zeyd", comment: "saldır" });
-      else if (kind === "like") onLike({ user: "elif", count: 12 });
+      else if (kind === "kirlet") onChat({ user: "elif", comment: "kirlet" });
+      else if (kind === "mavi") onChat({ user: "zeyd", comment: "mavi" });
+      else if (kind === "kirmizi") onChat({ user: "elif", comment: "kırmızı" });
+      else if (kind === "like") onLike({ user: "elif", count: 12, likeCount: 12 });
+      else if (kind === "follow") onFollow({ user: pick(["nisa", "emre"]) });
+      else if (kind === "share") onShare({ user: "can" });
       showSettingsMsg("Test gönderildi.", true);
     });
   }
@@ -2206,13 +3014,17 @@ function bindUi() {
 
 initThree();
 loadFields();
+loadGiftMap();
 bindUi();
-seedPreview();
+startWave();
+loadPlayers();
+setStatus("Bağlı değil");
 world.clock.getDelta();
 requestAnimationFrame(loop);
 
 window.MarketGame = {
   state, world, STORE, spawnRobot, spawnMess, onLike, onChat, onGift, onShare, onFollow,
-  startAttack, performHit, showBubble, sfx, resolveGift, startTeaBreak, floodFloor, onChat, foldTr,
+  startAttack, performHit, showBubble, sfx, resolveGift, startTeaBreak, floodFloor, foldTr,
+  startDemo, stopDemo, startDisaster, startDance, applyDamage, startRoulette,
 };
 
