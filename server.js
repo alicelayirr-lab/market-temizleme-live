@@ -1,7 +1,7 @@
 import "dotenv/config";
 import path from "node:path";
 import fs from "node:fs";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import express from "express";
 import { createServer } from "node:http";
 import { Server as SocketIOServer } from "socket.io";
@@ -128,6 +128,130 @@ function emitStatus() {
   broadcast("status", statusPayload());
 }
 
+
+function firstUrl(v) {
+  if (!v) return null;
+  if (typeof v === "string") return /^https?:\/\//i.test(v) ? v : null;
+  if (Array.isArray(v)) {
+    for (const x of v) { const u = firstUrl(x); if (u) return u; }
+    return null;
+  }
+  if (typeof v === "object") return firstUrl(v.url || v.urls || v.urlList || v.avatarUrl || v.avatar_url || v.uri);
+  return null;
+}
+function profileOf(data) {
+  const u = data?.user || data?.userInfo || data?.userDetails || {};
+  return firstUrl(
+    data?.profilePictureUrl ||
+    data?.profilePicture ||
+    u.profilePictureUrl ||
+    u.profilePicture ||
+    u.avatarThumb ||
+    u.avatarMedium ||
+    u.avatarLarger ||
+    u.avatarThumbUrl ||
+    data?.userDetails?.profilePictureUrls ||
+    data?.profile?.profilePictureUrl
+  );
+}
+function who(data) {
+  const u = data?.user || data?.userInfo || {};
+  const uniqueId = data?.uniqueId || u.uniqueId || data?.nickname || u.nickname || "izleyici";
+  const nickname = data?.nickname || u.nickname || uniqueId;
+  const profilePictureUrl = profileOf(data);
+  return { user: uniqueId, uniqueId, nickname, profilePictureUrl, avatar: profilePictureUrl };
+}
+function extractErrText(err) {
+  if (err == null) return "";
+  if (typeof err === "string") return err;
+  if (err.exception) return extractErrText(err.exception) || extractErrText(err.info);
+  if (typeof err.info === "string") return err.info;
+  if (err.info?.message) return err.info.message;
+  if (err.reason && err.message) return `${err.reason}: ${err.message}`;
+  if (err.message) return err.message;
+  try { return String(err); } catch { return ""; }
+}
+function turkishTikTokError(err) {
+  const name = err?.name || err?.constructor?.name || "";
+  const raw = extractErrText(err);
+  const s = String(raw || "");
+  const blob = `${name} ${s}`.toLowerCase();
+  if (name === "UserOfflineError" || /offline|not (currently )?live|is not in live|user is not live|yayında değil|retrieve room id|room id from all sources/.test(blob))
+    return "Bu kullanıcı şu an canlı yayında değil.";
+  if (name === "InvalidUniqueIdError" || /invalid unique|invalid username|uniqueid/.test(blob) && /invalid/.test(blob))
+    return "TikTok kullanıcı adı geçersiz.";
+  if (name === "SignatureRateLimitError" || /rate limit|rate_limit/.test(blob))
+    return "TikTok imza sunucusu kotası doldu. Birkaç dakika sonra tekrar deneyin veya Euler Stream anahtarı ekleyin (TIKTOK_SIGN_API_KEY — https://www.eulerstream.com).";
+  if (name === "SignAPIError" || /signapi|sign_not_200|sign server|sign error|euler/.test(blob))
+    return "TikTok bağlantı imzası alınamadı. Gerekirse Euler Stream API anahtarını TIKTOK_SIGN_API_KEY olarak ekleyin: https://www.eulerstream.com";
+  if (name === "ConnectTimeoutError" || /timeout|zaman aşımı/.test(blob))
+    return "TikTok bağlantı zaman aşımı. Tekrar deneyin.";
+  if (name === "AlreadyConnectedError" || name === "AlreadyConnectingError")
+    return "Zaten bağlanılıyor. Biraz bekleyip tekrar deneyin.";
+  if (/webcastpushconnection is not a constructor/.test(blob))
+    return "TikTok kütüphanesi sürümü uyumsuz. Sunucuyu 1.6.2+ sürüme güncelleyin.";
+  if (!s || s === "undefined" || s === "[object Object]")
+    return "TikTok bağlantısı kurulamadı. Kullanıcı adı doğru mu ve yayın açık mı, kontrol edin.";
+  if (/[ğıüşöçİ]/i.test(s)) return s;
+  return `TikTok bağlantısı kurulamadı: ${s}`.slice(0, 240);
+}
+function tiktokSignKey() {
+  return process.env.TIKTOK_SIGN_API_KEY || process.env.EULERSTREAM_API_KEY || process.env.EULER_API_KEY || process.env.SIGN_API_KEY || "";
+}
+
+let tiktokLibPromise = null;
+async function loadTikTokConnector() {
+  if (tiktokLibPromise) return tiktokLibPromise;
+  tiktokLibPromise = (async () => {
+    let mod;
+    try { mod = await import("tiktok-live-connector"); }
+    catch (e) {
+      throw new Error("TikTok kütüphanesi yüklenemedi. Sunucuda npm install çalıştırın.");
+    }
+    const pick = (m) =>
+      m?.TikTokLiveConnection ||
+      m?.WebcastPushConnection ||
+      (typeof m?.default === "function" ? m.default : null) ||
+      m?.default?.TikTokLiveConnection ||
+      m?.default?.WebcastPushConnection ||
+      null;
+    let Connection = pick(mod);
+    let source = mod;
+    let isV2 = !!(mod?.TikTokLiveConnection || mod?.default?.TikTokLiveConnection);
+    if (!Connection) {
+      try {
+        const legacy = await import("tiktok-live-connector/legacy");
+        Connection = pick(legacy);
+        source = legacy;
+        isV2 = false;
+      } catch {}
+    }
+    if (typeof Connection !== "function") {
+      throw new Error("TikTok kütüphanesi sürümü uyumsuz. Sunucuyu 1.6.2+ sürüme güncelleyin.");
+    }
+    return {
+      Connection,
+      WebcastEvent: source.WebcastEvent || mod.WebcastEvent || {},
+      ControlEvent: source.ControlEvent || mod.ControlEvent || {},
+      UserOfflineError: source.UserOfflineError || mod.UserOfflineError,
+      SignAPIError: source.SignAPIError || mod.SignAPIError,
+      SignConfig: source.SignConfig || mod.SignConfig,
+      isV2,
+    };
+  })();
+  try { return await tiktokLibPromise; }
+  catch (e) { tiktokLibPromise = null; throw e; }
+}
+function bindConn(conn, names, fn) {
+  const seen = new Set();
+  for (const n of names) {
+    if (!n || seen.has(n)) continue;
+    seen.add(n);
+    conn.on(n, fn);
+  }
+}
+
+
 function pushEvent(type, data) {
   broadcast("live-event", { type, ...data, at: Date.now() });
 }
@@ -194,14 +318,30 @@ async function connectTikTok(handle) {
   await disconnectTikTok();
   stopYouTube();
 
-  const { WebcastPushConnection } = await import("tiktok-live-connector");
-  const conn = new WebcastPushConnection(uniqueId, {
+  const lib = await loadTikTokConnector();
+  const signKey = tiktokSignKey();
+  if (signKey && lib.SignConfig) {
+    try { lib.SignConfig.apiKey = signKey; } catch {}
+  }
+  const opts = {
     processInitialData: false,
     enableExtendedGiftInfo: true,
-    requestPollingIntervalMs: 2000,
-  });
+    fetchRoomInfoOnConnect: true,
+  };
+  if (signKey) opts.signApiKey = signKey;
+  if (!lib.isV2) opts.requestPollingIntervalMs = 2000;
 
-  conn.on("connected", (state) => {
+  let conn;
+  try {
+    conn = new lib.Connection(uniqueId, opts);
+  } catch (err) {
+    throw new Error(turkishTikTokError(err));
+  }
+
+  const WE = lib.WebcastEvent || {};
+  const CE = lib.ControlEvent || {};
+
+  bindConn(conn, [CE.CONNECTED, "connected"], (state) => {
     session.connected = true;
     session.lastError = null;
     session.uniqueId = uniqueId;
@@ -209,89 +349,88 @@ async function connectTikTok(handle) {
     emitStatus();
   });
 
-  conn.on("disconnected", () => {
+  bindConn(conn, [CE.DISCONNECTED, "disconnected"], () => {
     if (tiktokConnection === conn) {
       session.connected = false;
-      session.lastError = "TikTok bağlantısı koptu.";
+      if (!session.lastError) session.lastError = "TikTok bağlantısı koptu.";
       emitStatus();
     }
   });
 
-  conn.on("error", (err) => {
-    console.error("[tiktok] hata:", err?.message || err);
-    session.lastError = String(err?.message || err);
+  bindConn(conn, [CE.ERROR, "error"], (err) => {
+    const msg = turkishTikTokError(err);
+    console.error("[tiktok] hata:", extractErrText(err) || err);
+    session.lastError = msg;
     emitStatus();
   });
 
-  function profileOf(data) {
-    return (
-      data?.profilePictureUrl ||
-      data?.profilePicture ||
-      data?.user?.profilePictureUrl ||
-      data?.userDetails?.profilePictureUrls?.[0] ||
-      data?.user?.avatarThumb ||
-      data?.profile?.profilePictureUrl ||
-      null
-    );
-  }
-  function who(data) {
-    const user = data?.uniqueId || data?.user?.uniqueId || data?.nickname || data?.user?.nickname || "izleyici";
-    const nickname = data?.nickname || data?.user?.nickname || data?.uniqueId || user;
-    return { user, nickname, avatar: profileOf(data) };
-  }
-
-  conn.on("chat", (data) => {
-    const w = who(data);
+  bindConn(conn, [WE.CHAT, "chat"], (data) => {
     pushEvent("chat", {
       platform: "tiktok",
-      ...w,
-      comment: data?.comment || data?.msg || "",
+      ...who(data),
+      comment: data?.comment || data?.msg || data?.content || "",
       followRole: data?.followRole,
     });
   });
 
-  conn.on("like", (data) => {
-    const count = Number(data?.likeCount || data?.likeCountChange || 1) || 1;
-    pushEvent("like", { platform: "tiktok", ...who(data), count });
+  bindConn(conn, [WE.LIKE, "like"], (data) => {
+    const likeCount = Number(data?.likeCount ?? data?.likeCountChange ?? data?.count ?? 1) || 1;
+    pushEvent("like", { platform: "tiktok", ...who(data), count: likeCount, likeCount });
   });
 
-  conn.on("gift", (data) => {
-    const repeat = Number(data?.repeatCount || 1) || 1;
-    const diamond = Number(data?.diamondCount || data?.extendedGiftInfo?.diamond_count || data?.giftDetails?.diamondCount || 0) || 0;
-    const name = data?.giftName || data?.extendedGiftInfo?.name || data?.giftDetails?.giftName || "hediye";
-    const giftId = data?.giftId || data?.gift?.id || data?.extendedGiftInfo?.gift_id || data?.giftDetails?.giftId || "";
-    // Combo gifts (Rose etc.): ignore mid-streak ticks; apply once on repeatEnd or when the field is absent.
-    if (data?.repeatEnd === false) return;
+  bindConn(conn, [WE.GIFT, "gift"], (data) => {
+    const details = data?.giftDetails || data?.gift || data?.extendedGiftInfo || {};
+    const giftName = data?.giftName || details.giftName || details.name || "hediye";
+    const giftId = data?.giftId ?? details.giftId ?? details.id ?? details.gift_id ?? "";
+    const diamondCount = Number(data?.diamondCount ?? details.diamondCount ?? details.diamond_count ?? 0) || 0;
+    const repeatCount = Number(data?.repeatCount ?? details.repeatCount ?? 1) || 1;
+    const repeatEnd = data?.repeatEnd;
+    // Combo gifts: skip mid-streak ticks; apply on repeatEnd or when the field is absent.
+    if (repeatEnd === false) return;
     pushEvent("gift", {
       platform: "tiktok",
       ...who(data),
-      giftName: name,
+      giftName,
       giftId,
-      repeatCount: repeat,
-      diamondCount: diamond,
-      value: diamond * Math.max(1, repeat),
+      diamondCount,
+      repeatCount,
+      repeatEnd,
+      value: diamondCount * Math.max(1, repeatCount),
     });
   });
 
-  conn.on("follow", (data) => {
+  bindConn(conn, [WE.FOLLOW, "follow"], (data) => {
     pushEvent("follow", { platform: "tiktok", ...who(data) });
   });
 
   const onShare = (data) => pushEvent("share", { platform: "tiktok", ...who(data) });
-  conn.on("share", onShare);
-  conn.on("social", (data) => {
+  bindConn(conn, [WE.SHARE, "share"], onShare);
+  bindConn(conn, [WE.SOCIAL, "social"], (data) => {
     const typ = String(data?.displayType || data?.action || data?.type || "").toLowerCase();
-    if (typ.includes("share")) onShare(data);
-    else if (typ.includes("follow")) pushEvent("follow", { platform: "tiktok", ...who(data) });
+    if (/share/.test(typ)) onShare(data);
+    else if (/follow/.test(typ)) pushEvent("follow", { platform: "tiktok", ...who(data) });
   });
 
   const onJoin = (data) => pushEvent("member", { platform: "tiktok", ...who(data) });
-  conn.on("member", onJoin);
-  conn.on("roomUser", onJoin);
-  conn.on("subscriber", (data) => pushEvent("follow", { platform: "tiktok", ...who(data), subscriber: true }));
-  conn.on("subscribe", (data) => pushEvent("follow", { platform: "tiktok", ...who(data), subscriber: true }));
+  bindConn(conn, [WE.MEMBER, "member"], onJoin);
+  bindConn(conn, [WE.ROOM_USER, "roomUser"], onJoin);
+  bindConn(conn, ["subscriber", "subscribe"], (data) => {
+    pushEvent("follow", { platform: "tiktok", ...who(data), subscriber: true });
+  });
 
-  await conn.connect();
+  bindConn(conn, [WE.STREAM_END, "streamEnd"], () => {
+    session.connected = false;
+    session.lastError = "Yayın sona erdi.";
+    emitStatus();
+  });
+
+  try {
+    await conn.connect();
+  } catch (err) {
+    try { await conn.disconnect(); } catch {}
+    throw new Error(turkishTikTokError(err));
+  }
+
   tiktokConnection = conn;
   session.platform = "tiktok";
   session.handle = uniqueId;
@@ -458,11 +597,12 @@ io.on("connection", (socket) => {
       else if (platform === "youtube") await connectYouTube(handle);
       else throw new Error("Bilinmeyen platform.");
     } catch (err) {
-      console.error("[connect]", err?.message || err);
+      const msg = payload?.platform === "tiktok" ? turkishTikTokError(err) : String(err?.message || err);
+      console.error("[connect]", extractErrText(err) || err);
       session.connected = false;
-      session.lastError = String(err?.message || err);
+      session.lastError = msg;
       emitStatus();
-      socket.emit("connect-error", { message: session.lastError });
+      socket.emit("connect-error", { message: msg });
     }
   });
 
@@ -475,6 +615,11 @@ io.on("connection", (socket) => {
   });
 });
 
-httpServer.listen(PORT, "0.0.0.0", () => {
-  console.log(`Zeyd Süper Market http://0.0.0.0:${PORT}`);
-});
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+if (isMain) {
+  httpServer.listen(PORT, "0.0.0.0", () => {
+    console.log(`Zeyd Süper Market http://0.0.0.0:${PORT}`);
+  });
+}
+
+export { turkishTikTokError, loadTikTokConnector, who, extractErrText };
