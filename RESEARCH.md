@@ -1,0 +1,83 @@
+# Live Interactive Game Research (Kasım 2026)
+
+Kaynaklar: TikTok LIVE Studio / PK Match yardım sayfaları (Kasım 2026), Tepnot Live Match FAQ, TT Interactive / TikFinity oyun rehberleri (Faction Battle, Marble Race, Plinko, 2026), TikTok hediye fiyat listeleri (viewerworks 2026-11-20, tikmonitor 1.8M gerçek hediye olayı Eki 2026, whopaysinfluencers 2026-11-04), YouTube Help (Jewels / Rubies / Super Chat), Douyin açık platform ve PK rehberleri.
+
+## Ne işe yarıyor? (gifting yarışı)
+
+Başarılı TikTok / YouTube / Douyin canlı oyunlarında ortak omurga:
+
+1. **Ekranda hediye rehberi.** Her hediyenin ne yaptığı ikon + elmas değeriyle görünür (Douyin “küçük joystik” en fazla 5 karakterlik etki açıklaması; Marble Race varsayılanı: Rose=kendi mermini hızlandır, Chili=lidere muz, Finger Heart=lidere kabuk, Doughnut=herkese sarsıntı). İzleyici bakınca “şunu atarsam şu olur” demeli.
+2. **Kademeli etki, elmas değeriyle orantılı.** 1’lik Gül küçük, 100’lük Confetti büyük salınım yapar. Faction Battle savaş gücünü coin değerinden alır.
+3. **Combo / seri.** Aynı hediyeyi tekrar atınca x5, x10 sayacı ve parçacık patlaması (TikTok Gift Combos; Faction Battle streak; Douyin “lianji”). Seri, “bir kez daha” hissini büyütür.
+4. **Top gifter tacı / MVP.** TikFinity Top Gifters overlay: 1. sırada taç, isim, elmas. PK maçlarında ilk 3 katkı ve kazanan tarafın MVP’si victory lap’te anons edilir. “Kralı geçmek için X elmas daha” tipi fark mesajı, 2. sırayı ateşler.
+5. **Zamanlı raunt + sıfırlanan skor, kalıcı rekor.** TikTok LIVE Match 5 dakika; bitince zafer turu, katkı sıralaması sıfırlanır. Bu, geç gelen izleyiciye de şans verir. Tüm zamanlar ayrı tutulmalı.
+6. **Takım / rekabet ve intikam.** Faction Battle kırmızı-mavi bar; PK hediye puanı. Saldırı / “lidere muz” / “shell” mekanikleri, lideri devirmeyi kişiselleştirir (Marble Race). Slapstick saldırı (paspas, pasta, kova) şiddet olmadan aynı dürtüyü verir.
+7. **Ücretsiz yollar da yarışır.** Beğeni, yorum, paylaşım, takip görünür skor üretir (Douyin kuralı: yalnızca ödemeli katılım yasak). TikTok Match: 1 like = 3 puan (maç başına 1 like). “Like for power” oyunları beğeni yarışını hediye yarışının yanına koyar.
+8. **Ses + görsel hype.** Banner, konfeti, taç, combo sesi, ev sahibinin isim okuması. Etki anında ve abartılı olmalı.
+
+## TikTok hediye değerleri (2026, Coin ≈ Diamond)
+
+Bölgesel ve mevsimsel fark olabilir. Aşağıdaki değerler 2026-10/11 ölçümlerinde kaynakların uzlaştığı yaygın hediyelerdir. **TikTok Universe 44.999** (kullanıcı notundaki 34.999, Universe+ / eski Universe değeridir).
+
+| Hediye | Elmas | Not |
+| --- | ---: | --- |
+| Rose / TikTok / Heart Me / GG | 1 | En çok atılan (Rose) |
+| Finger Heart | 5 | |
+| Rosa / Gold Boxing Gloves | 10 | |
+| Perfume | 20 | |
+| Doughnut | 30 | |
+| Paper Crane | 99 | |
+| Hand Heart(s) / Confetti | 100 | Saldırı eşiği |
+| Sunglasses / Love You | 199 | |
+| Corgi | 299 | |
+| Money Gun / Money Rain / Gem Gun | 500 | |
+| Galaxy | 1.000 | |
+| Diamond Gun | 5.000 | Money Gun ile karışmasın |
+| Private Jet | 4.888 | |
+| Interstellar | 10.000 | |
+| Rosa Nebula | 15.000 | |
+| Lion | 29.999 | |
+| Leon and Lion | 34.000 | |
+| TikTok Universe+ | 34.999 | |
+| TikTok Universe | 44.999 | En pahalı ölçülen |
+
+Yaratıcı tahmini gelir kabaca $0.005 / elmas (TikTok ~%50 keser).
+
+## YouTube karşılıkları
+
+- **Super Chat / Super Sticker:** canlı sohbette öne çıkan ücretli mesaj; tutar dolardır. Oyunda $1 ≈ 100 elmas eşdeğeri kullanılır (100 elmas ~ yaratıcıya $0.50, izleyiciye ~$1–1.50).
+- **Jewels / Gifts (dikey yayın):** İzleyici Jewel alır, hediye gönderir; yaratıcı Ruby kazanır. 2 Jewel = 1 Ruby, 100 Ruby = $1.
+- **Gift combos:** TikTok’taki gibi sayaç herkese görünür.
+- **Super Thanks:** VOD / Shorts; canlı oyun için ikincil.
+
+## Bu oyuna taşınan kararlar
+
+- Sol/sağ hediye-rehber panelleri + dönen sayfalar.
+- İsimli hediye etkileri + bilinmeyen hediyeler için elmas kademesi yedek yolu.
+- 100+ elmas: slapstick saldırı; 500 araba, 1000 Market Bossu, 5000 mağaza olayı, Lion/Universe tam kaos.
+- 👑 Top Hediye / ❤️ Top Beğeni / 💬 Top Yorum, 1. hediyeciye taç, combo x5/x10, 4 dk raunt + MVP, “Kralı geçmek için X elmas daha!”.
+- Beğeni temizler ve beğeni yarışına yazar; yorum karakter + baloncuk; paylaşım güçlendirici; takip şapka/taç.
+
+## v5 — Türkiye hediye paneli (Kasım 2026)
+
+Kullanıcının TikTok Türkçe hediye panelinden (ve web kaynaklarından, 30 Kasım 2026):
+
+| TR ad | Muhtemel EN | Jeton / Elmas |
+|---|---|---|
+| Bravo! | Bravo | 15 |
+| Buket | Bouquet (TR 20; ABD katalogunda Bouquet 100 / Bouquet Flower 30 olabilir) | **20** |
+| Donat | Doughnut | **30** |
+| Çay | Tea / Cup of Tea (Türkiye’ye özel) | **50** |
+| Şapka ve Bıyık | Hat and Mustache / similar | 99 |
+| Mishka Bear / Kabuk Enerjisi | Mishka Bear / Shell Energy | 100 |
+| Güneş gözlükleri | Sunglasses | 199 |
+| Kalpler | Hearts / Love You | 199 |
+| Panda Tırmanışı | Panda Climb | 199 |
+| Corgi | Corgi | 299 |
+| Size Özel Kelebek | Butterfly (exclusive) | 299 |
+| **Kuğu** | **Swan** | **699** |
+
+Kuğu = 699, birden fazla 2026 kaynağında doğrulandı (tikmonitor 2026-10-08, tikplay, crovu 11 Kas 2026 Türkiye listesi, knightpin, whopaysinfluencers, tokconnect 30 Kas 2026, EulerStream gift id 5897).
+
+Eşleştirme kuralı: İngilizce/Türkçe ad + giftId; ad bilinmiyorsa tam elmas değeri (20=Buket, 30=Donat, 50=Çay, 699=Kuğu). Ad eşleşip elmas farklıysa (ör. ABD “Bouquet” 100) elmas kademesi kullanılır — böylece 100’lük Buket, saldırı kademesine düşer.
+

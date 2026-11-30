@@ -148,11 +148,28 @@ async function connectTikTok(handle) {
     emitStatus();
   });
 
+  function profileOf(data) {
+    return (
+      data?.profilePictureUrl ||
+      data?.profilePicture ||
+      data?.user?.profilePictureUrl ||
+      data?.userDetails?.profilePictureUrls?.[0] ||
+      data?.user?.avatarThumb ||
+      data?.profile?.profilePictureUrl ||
+      null
+    );
+  }
+  function who(data) {
+    const user = data?.uniqueId || data?.user?.uniqueId || data?.nickname || data?.user?.nickname || "izleyici";
+    const nickname = data?.nickname || data?.user?.nickname || data?.uniqueId || user;
+    return { user, nickname, avatar: profileOf(data) };
+  }
+
   conn.on("chat", (data) => {
+    const w = who(data);
     pushEvent("chat", {
       platform: "tiktok",
-      user: data?.uniqueId || data?.nickname || "izleyici",
-      nickname: data?.nickname || data?.uniqueId || "izleyici",
+      ...w,
       comment: data?.comment || data?.msg || "",
       followRole: data?.followRole,
     });
@@ -160,24 +177,20 @@ async function connectTikTok(handle) {
 
   conn.on("like", (data) => {
     const count = Number(data?.likeCount || data?.likeCountChange || 1) || 1;
-    pushEvent("like", {
-      platform: "tiktok",
-      user: data?.uniqueId || data?.nickname || "izleyici",
-      nickname: data?.nickname || data?.uniqueId || "izleyici",
-      count,
-    });
+    pushEvent("like", { platform: "tiktok", ...who(data), count });
   });
 
   conn.on("gift", (data) => {
     const repeat = Number(data?.repeatCount || 1) || 1;
-    const diamond = Number(data?.diamondCount || data?.extendedGiftInfo?.diamond_count || 0) || 0;
-    const name = data?.giftName || data?.extendedGiftInfo?.name || "hediye";
+    const diamond = Number(data?.diamondCount || data?.extendedGiftInfo?.diamond_count || data?.giftDetails?.diamondCount || 0) || 0;
+    const name = data?.giftName || data?.extendedGiftInfo?.name || data?.giftDetails?.giftName || "hediye";
+    const giftId = data?.giftId || data?.gift?.id || data?.extendedGiftInfo?.gift_id || data?.giftDetails?.giftId || "";
     if (data?.repeatEnd === false && repeat > 1) return;
     pushEvent("gift", {
       platform: "tiktok",
-      user: data?.uniqueId || data?.nickname || "izleyici",
-      nickname: data?.nickname || data?.uniqueId || "izleyici",
+      ...who(data),
       giftName: name,
+      giftId,
       repeatCount: repeat,
       diamondCount: diamond,
       value: diamond * Math.max(1, repeat),
@@ -185,12 +198,22 @@ async function connectTikTok(handle) {
   });
 
   conn.on("follow", (data) => {
-    pushEvent("follow", {
-      platform: "tiktok",
-      user: data?.uniqueId || data?.nickname || "izleyici",
-      nickname: data?.nickname || data?.uniqueId || "izleyici",
-    });
+    pushEvent("follow", { platform: "tiktok", ...who(data) });
   });
+
+  const onShare = (data) => pushEvent("share", { platform: "tiktok", ...who(data) });
+  conn.on("share", onShare);
+  conn.on("social", (data) => {
+    const typ = String(data?.displayType || data?.action || data?.type || "").toLowerCase();
+    if (typ.includes("share")) onShare(data);
+    else if (typ.includes("follow")) pushEvent("follow", { platform: "tiktok", ...who(data) });
+  });
+
+  const onJoin = (data) => pushEvent("member", { platform: "tiktok", ...who(data) });
+  conn.on("member", onJoin);
+  conn.on("roomUser", onJoin);
+  conn.on("subscriber", (data) => pushEvent("follow", { platform: "tiktok", ...who(data), subscriber: true }));
+  conn.on("subscribe", (data) => pushEvent("follow", { platform: "tiktok", ...who(data), subscriber: true }));
 
   await conn.connect();
   tiktokConnection = conn;
@@ -266,32 +289,37 @@ async function pollYouTube() {
       const author = item.authorDetails || {};
       const user = author.displayName || "izleyici";
       const typ = snip.type;
+      const avatar = author.profileImageUrl || author.profileImageUrlHttps || null;
       if (typ === "textMessageEvent") {
         pushEvent("chat", {
           platform: "youtube",
           user,
           nickname: user,
+          avatar,
           comment: snip.displayMessage || snip.textMessageDetails?.messageText || "",
         });
       } else if (typ === "superChatEvent" || typ === "superStickerEvent") {
         const details = snip.superChatDetails || snip.superStickerDetails || {};
         const micros = Number(details.amountMicros || 0) || 0;
-        const value = Math.max(1, Math.round(micros / 1_000_000));
+        const usd = Math.max(1, Math.round(micros / 1_000_000));
+        const diamonds = usd * 100; // $1 Super Chat ≈ 100 elmas eşdeğeri
         pushEvent("gift", {
           platform: "youtube",
           user,
           nickname: user,
+          avatar,
           giftName: typ === "superStickerEvent" ? "Super Sticker" : "Super Chat",
           comment: details.userComment || "",
           repeatCount: 1,
-          diamondCount: value,
-          value,
+          diamondCount: diamonds,
+          value: diamonds,
         });
       } else if (typ === "newSponsorEvent" || typ === "membershipGiftingEvent") {
         pushEvent("gift", {
           platform: "youtube",
           user,
           nickname: user,
+          avatar,
           giftName: "Üyelik",
           repeatCount: 1,
           diamondCount: 20,
