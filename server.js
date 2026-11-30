@@ -38,6 +38,17 @@ app.get(/^\/assets\/.*/, (req, res, next) => {
   next();
 });
 app.use(express.static(pubDir, { etag: true, maxAge: "5m" }));
+// Extra modules (hayri.js) are not moved into public/ by the Render build — serve from repo root too.
+for (const name of ["hayri.js"]) {
+  app.get("/" + name, (req, res, next) => {
+    for (const dir of [path.join(__dirname, "public"), __dirname]) {
+      const f = path.join(dir, name);
+      if (fs.existsSync(f)) return res.sendFile(f, { maxAge: "5m" });
+    }
+    next();
+  });
+}
+
 
 const DATA_DIR = path.join(__dirname, "data");
 const PLAYERS_FILE = path.join(DATA_DIR, "players.json");

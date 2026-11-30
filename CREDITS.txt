@@ -1,4 +1,4 @@
-Zeyd Süper Market 3D assets (v1.7.0)
+Zeyd Süper Market / Hayri Pıttık 3D assets (v1.8.0)
 All of the following are CC0 1.0 Universal (public domain). Attribution is not required; we credit the authors with thanks.
 
 Kenney (www.kenney.nl) — CC0 1.0
@@ -26,3 +26,9 @@ ambientCG (https://ambientcg.com) — CC0 1.0
 
 Models were optimized with gltf-transform (weld, dedup, prune, quantize, unused animation trim).
 Textures were resized to 512–1024 JPEG for mobile.
+
+Hayri Pıttık additional CC0 (v1.8.0)
+  • Poly Haven — kloofendal_overcast_puresky 1K HDRI (hp-sky.hdr)
+    https://polyhaven.com/a/kloofendal_overcast_puresky
+  • ambientCG — PavingStones070 (hp-ground-*), Bricks075A (hp-wall-*), Rock051 (hp-rock-*)
+Hayri and Voldiş characters, beams, creatures and courtyard layout are original stylized meshes (not based on any film likeness or ripped models). The mode is a comedic Turkish parody; it does not use copyrighted names, logos or franchise assets.

@@ -8,6 +8,7 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { HayriGame } from "./hayri.js";
 
 const canvas = document.getElementById("game");
 const el = {
@@ -171,6 +172,8 @@ const state = {
   quality: "orta",
   autoQuality: true,
   lowFpsT: 0,
+  mode: "market",
+  marketReady: false,
 };
 
 const world = {
@@ -773,7 +776,7 @@ function renderGiftMap() {
   box.innerHTML = EFFECT_DEFS.map((d, i) => {
     const row = state.giftMap.find((x) => x.kind === d.id) || { name: d.defaultName, diamonds: d.defaultDiamonds };
     return `<div class="gift-row" data-kind="${d.id}">
-      <label>${d.label}</label>
+      <label>${state.mode === "hayri" && HayriGame.effectLabels[d.id] ? HayriGame.effectLabels[d.id] : d.label}</label>
       <input data-f="name" value="${escapeHtml(row.name || "")}" placeholder="hediye adı" />
       <input data-f="diamonds" type="number" min="0" value="${row.diamonds ?? d.defaultDiamonds}" />
       <button type="button" class="test-btn" data-map-test="${d.id}">Dene</button>
@@ -796,6 +799,12 @@ function readGiftMapFromDom() {
 }
 
 function startDemo() {
+  if (state.mode === "hayri") {
+    HayriGame.startDemo();
+    setStatus("Demo açık");
+    showSettingsMsg("Demo başladı.", true);
+    return;
+  }
   if (state.autoDemo) return;
   state.autoDemo = true;
   if (!state.robots.length) seedPreview();
@@ -804,6 +813,12 @@ function startDemo() {
   showBanner("🎬 Demo başladı");
 }
 function stopDemo() {
+  if (state.mode === "hayri") {
+    HayriGame.stopDemo();
+    setStatus("Demo durdu");
+    showSettingsMsg("Demo durdu.", true);
+    return;
+  }
   state.autoDemo = false;
   setStatus("Demo durdu");
   showSettingsMsg("Demo durdu.", true);
@@ -1618,6 +1633,7 @@ function applyQuality(qId, { persist = true, reason } = {}) {
     } catch {}
   }
   if (reason) console.log("[v7] quality", state.quality, reason);
+  if (state.mode === "hayri") HayriGame.applyQuality();
 }
 
 function setupBloom(on) {
@@ -1644,13 +1660,32 @@ function tickAutoQuality(dt) {
 }
 
 
-function initThree() {
+function createSharedRenderer() {
+  if (world.renderer) return world.renderer;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance", alpha: false });
   const q0 = currentQuality();
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q0.pr));
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = q0.exposure;
+  renderer.shadowMap.enabled = !!q0.shadows;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  world.renderer = renderer;
+  world.exposureBase = q0.exposure;
+  if (!world.clock) {
+    world.clock = { _t: performance.now(), getDelta() { const n = performance.now(); const d = Math.min(0.1, (n - this._t) / 1000); this._t = n; return d; } };
+  }
+  if (!world._resizeBound) {
+    world._resizeBound = true;
+    window.addEventListener("resize", onResize, { passive: true });
+  }
+  return renderer;
+}
+
+function initThree() {
+  const renderer = createSharedRenderer();
+  const q0 = currentQuality();
   renderer.toneMappingExposure = q0.exposure;
   world.exposureBase = q0.exposure;
   renderer.shadowMap.enabled = !!q0.shadows;
@@ -1689,15 +1724,22 @@ function initThree() {
   buildParticles();
   buildManager();
   applyQuality(state.quality, { persist: false });
-  window.addEventListener("resize", onResize, { passive: true });
+  if (!world._resizeBound) {
+    world._resizeBound = true;
+    window.addEventListener("resize", onResize, { passive: true });
+  }
   onResize();
+  state.marketReady = true;
 }
 function onResize() {
+  if (!world.renderer) return;
   const w = window.innerWidth, h = Math.max(1, window.innerHeight);
-  world.camera.aspect = w / h;
-  world.camera.updateProjectionMatrix();
   world.renderer.setSize(w, h, false);
   world.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, currentQuality().pr));
+  if (state.mode === "hayri") { HayriGame.resize(); return; }
+  if (!world.camera) return;
+  world.camera.aspect = w / h;
+  world.camera.updateProjectionMatrix();
   if (world.composer) world.composer.setSize(w, h);
 }
 
@@ -3208,6 +3250,7 @@ function avatarFrom(data) {
 }
 
 function onLike(data) {
+  if (state.mode === "hayri") return HayriGame.onLike(data);
   const user = data.user || data.nickname || "izleyici";
   const count = Math.max(1, Number(data.count || data.likeCount || data.likeCountChange || 1) || 1);
   const v = viewerOf(user);
@@ -3230,6 +3273,7 @@ function onLike(data) {
   savePlayersSoon();
 }
 function onChat(data) {
+  if (state.mode === "hayri") return HayriGame.onChat(data);
   const user = data.user || data.nickname || "izleyici";
   const comment = data.comment || data.msg || "";
   const v = viewerOf(user);
@@ -3301,6 +3345,7 @@ function onChat(data) {
   pushFeed(`<b>@${who}</b> ${escapeHtml(comment)}`);
 }
 function onShare(data) {
+  if (state.mode === "hayri") return HayriGame.onShare(data);
   const user = data.user || data.nickname || "izleyici";
   const v = viewerOf(user);
   v.shares += 1; v.score += 12;
@@ -3313,6 +3358,7 @@ function onShare(data) {
   pushFeed(`<b>@${normUser(user)}</b> paylaştı`);
 }
 function onFollow(data) {
+  if (state.mode === "hayri") return HayriGame.onFollow(data);
   const user = data.user || data.nickname || "izleyici";
   const v = viewerOf(user);
   v.follows += 1; v.score += 8;
@@ -3326,10 +3372,12 @@ function onFollow(data) {
   savePlayersSoon();
 }
 function onMember(data) {
+  if (state.mode === "hayri") return HayriGame.onMember(data);
   const user = data.user || data.nickname || "izleyici";
   pushFeed(`<b>@${normUser(user)}</b> geldi — katıl yazarak gir`);
 }
 function onGift(data) {
+  if (state.mode === "hayri") return HayriGame.onGift(data);
   const user = data.user || data.nickname || "izleyici";
   const diamonds = Math.max(1, Number(data.value || data.diamondCount || 1) || 1);
   const name = data.giftName || "hediye";
@@ -3608,10 +3656,15 @@ function seedPreview() {
 
 function loop() {
   if (!state.running) return;
+  if (!world.clock) { requestAnimationFrame(loop); return; }
   const dt = Math.min(0.05, world.clock.getDelta());
-  update(dt);
-  if (world.composer && currentQuality().bloom) world.composer.render();
-  else world.renderer.render(world.scene, world.camera);
+  if (state.mode === "hayri") {
+    HayriGame.update(dt);
+  } else if (world.scene && world.camera) {
+    update(dt);
+    if (world.composer && currentQuality().bloom) world.composer.render();
+    else world.renderer.render(world.scene, world.camera);
+  }
   requestAnimationFrame(loop);
 }
 
@@ -3646,15 +3699,24 @@ function showSettingsMsg(text, ok) {
 function loadFields() {
   try {
     const raw = localStorage.getItem("mt-settings");
-    if (!raw) return;
-    const s = JSON.parse(raw);
-    if (s.platform) el.platform.value = s.platform;
-    if (s.handle) el.handle.value = s.handle;
-    if (s.quality && QUALITY_PRESETS[s.quality]) state.quality = s.quality;
-    const sel = document.getElementById("quality");
-    if (sel) sel.value = state.quality;
-    // autoDemo is never restored — demo starts only via Demoya Başla
+    if (raw) {
+      const s = JSON.parse(raw);
+      if (s.platform) el.platform.value = s.platform;
+      if (s.handle) el.handle.value = s.handle;
+      if (s.quality && QUALITY_PRESETS[s.quality]) state.quality = s.quality;
+      const sel = document.getElementById("quality");
+      if (sel) sel.value = state.quality;
+      if (s.oyun === "hayri" || s.oyun === "market") state.mode = s.oyun;
+      // autoDemo is never restored — demo starts only via Demoya Başla
+    }
   } catch {}
+  try {
+    const q = new URLSearchParams(location.search).get("oyun") || new URLSearchParams(location.search).get("mode");
+    if (q && /hayri|pittik|pittik/i.test(q)) state.mode = "hayri";
+    else if (q && /market|zeyd/i.test(q)) state.mode = "market";
+  } catch {}
+  const modeSel = document.getElementById("gameMode");
+  if (modeSel) modeSel.value = state.mode === "hayri" ? "hayri" : "market";
 }
 function saveFields() {
   try {
@@ -3662,6 +3724,7 @@ function saveFields() {
       platform: el.platform.value,
       handle: el.handle.value,
       quality: state.quality,
+      oyun: state.mode,
     }));
   } catch {}
 }
@@ -3785,8 +3848,59 @@ function bindFullscreen() {
   syncFsButtons();
 }
 
+async function setGameMode(mode, { persist = true } = {}) {
+  if (mode !== "hayri") mode = "market";
+  const modeSel = document.getElementById("gameMode");
+  if (modeSel) modeSel.value = mode;
+  state.mode = mode;
+  if (persist) saveFields();
+  const hayriHud = document.getElementById("hayriHud");
+  const marketHud = document.getElementById("marketHud");
+  if (mode === "hayri") {
+    setLoader("Avlu yükleniyor…");
+    if (hayriHud) hayriHud.hidden = false;
+    const r = createSharedRenderer();
+    await HayriGame.init({
+      getQuality() {
+        const q = currentQuality();
+        return { ...q, exposure: 0.82, bloom: q.id !== "dusuk" };
+      },
+      sfx,
+      resolveGift,
+    });
+    await HayriGame.ensure(r);
+    HayriGame.start();
+    if (marketHud) marketHud.hidden = true;
+    setLoader("Hazır", true);
+    renderGiftMap();
+    onResize();
+  } else {
+    HayriGame.stop();
+    if (hayriHud) hayriHud.hidden = true;
+    if (marketHud) marketHud.hidden = false;
+    document.body.classList.add("mode-market");
+    if (!state.marketReady) {
+      setLoader("Modeller yükleniyor…");
+      try { await loadGameAssets(); } catch (e) { console.warn(e); }
+      setLoader("Mağaza kuruluyor…");
+      initThree();
+      startWave();
+      setLoader("Hazır", true);
+    } else {
+      applyQuality(state.quality, { persist: false });
+      onResize();
+    }
+    renderGiftMap();
+  }
+}
+
 function bindUi() {
   bindFullscreen();
+  const hpSet = document.getElementById("hpSettingsBtn");
+  if (hpSet) hpSet.addEventListener("click", () => { el.settings.hidden = false; renderGiftMap(); sfx.click(); });
+  const hpFs = document.getElementById("hpFsBtn");
+  if (hpFs) hpFs.addEventListener("click", () => { sfx.click(); toggleFullscreen(); });
+
   el.settingsBtn.addEventListener("click", () => { el.settings.hidden = false; renderGiftMap(); sfx.click(); });
   el.closeSettings.addEventListener("click", () => { readGiftMapFromDom(); el.settings.hidden = true; });
   el.connectBtn.addEventListener("click", () => {
@@ -3805,6 +3919,14 @@ function bindUi() {
       applyQuality(qualitySel.value, { persist: true, reason: "user" });
       saveFields();
       sfx.click();
+    });
+  }
+  const modeSel = document.getElementById("gameMode");
+  if (modeSel) {
+    modeSel.value = state.mode === "hayri" ? "hayri" : "market";
+    modeSel.addEventListener("change", () => {
+      sfx.click();
+      setGameMode(modeSel.value, { persist: true });
     });
   }
   const mapBox = document.getElementById("giftMap");
@@ -3834,7 +3956,9 @@ function bindUi() {
       else if (kind === "corgi") onGift({ user: "can", giftName: "Corgi", value: 299 });
       else if (kind === "kugu") onGift({ user: "ayşe", giftName: "Swan", value: 699, giftId: 5897 });
       else if (kind === "galaxy") onGift({ user: "mert", giftName: "Galaxy", value: 1000 });
-      else if (kind === "katil") onChat({ user: pick(["nisa", "emre", "lara"]), comment: "katıl" });
+      else if (kind === "katil") onChat({ user: pick(["nisa", "emre", "lara"]), comment: state.mode === "hayri" ? "hayri" : "katıl" });
+      else if (kind === "hayri") onChat({ user: pick(["zeyd", "nisa", "lara"]), comment: "hayri" });
+      else if (kind === "voldis") onChat({ user: pick(["elif", "mert", "can"]), comment: "voldiş" });
       else if (kind === "saldir") onChat({ user: "zeyd", comment: "saldır" });
       else if (kind === "kirlet") onChat({ user: "elif", comment: "kirlet" });
       else if (kind === "mavi") onChat({ user: "zeyd", comment: "mavi" });
@@ -3854,17 +3978,24 @@ function bindUi() {
 }
 
 async function boot() {
-  setLoader("Modeller yükleniyor…");
+  setLoader("Yükleniyor…");
   loadFields();
-  try { await loadGameAssets(); } catch (e) { console.warn(e); }
-  setLoader("Mağaza kuruluyor…");
-  initThree();
-  loadGiftMap();
   bindUi();
-  startWave();
+  loadGiftMap();
+  if (state.mode === "hayri") {
+    await setGameMode("hayri", { persist: false });
+  } else {
+    setLoader("Modeller yükleniyor…");
+    try { await loadGameAssets(); } catch (e) { console.warn(e); }
+    setLoader("Mağaza kuruluyor…");
+    initThree();
+    startWave();
+    document.body.classList.add("mode-market");
+  }
   loadPlayers();
   setStatus("Bağlı değil");
   setLoader("Hazır", true);
+  if (!world.clock) createSharedRenderer();
   world.clock.getDelta();
   requestAnimationFrame(loop);
 }
@@ -3874,6 +4005,6 @@ window.MarketGame = {
   state, world, STORE, spawnRobot, spawnMess, onLike, onChat, onGift, onShare, onFollow,
   startAttack, performHit, showBubble, sfx, resolveGift, startTeaBreak, floodFloor, foldTr,
   startDemo, stopDemo, startDisaster, startDance, applyDamage, startRoulette,
-  toggleFullscreen, fullscreenElement, applyQuality,
+  toggleFullscreen, fullscreenElement, applyQuality, setGameMode, HayriGame,
 };
 

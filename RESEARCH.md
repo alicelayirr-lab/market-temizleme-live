@@ -136,3 +136,8 @@ Oyun, prosedürel kutu/küre karakterler ve raflar yerine serbest lisanslı (CC0
 - Concrete034: tavan panelleri (biraz açıldı)
 
 Modeller gltf-transform ile birleştirildi / sadeleştirildi (quantize, kullanılmayan animasyonlar kırpıldı). Doku 512–1024 JPEG. Paket hedefi < 8 MB. Ayrıntı: `assets/CREDITS.txt`.
+
+
+## v1.8.0 — Hayri Pıttık
+
+Second live game mode, switched from Ayarlar → Oyun Değiştir or `?oyun=hayri` (persisted in `mt-settings.oyun`). Same TikTok/YouTube connector; events route to the active mode. Gift mapping ids are shared; Hayri interprets them as duel spells (Rose = push, Finger Heart = shield, Buket = Ekspelliyarmus, Donat = blind, Çay = stamina, Genius = dance, 100+ = creature, Corgi = light-spirit charge, Money Gun = meteor, Kuğu = Dev Dalga, Galaxy = ultimate, 5000+ = near-win, Lion = instant round). No third-party franchise names, logos, film likeness or ripped models. CC0: Poly Haven kloofendal_overcast_puresky, ambientCG paving/brick/rock; original stylized characters and ruins.

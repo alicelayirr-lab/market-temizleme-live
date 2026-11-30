@@ -30,7 +30,7 @@
   <div id="app">
     <canvas id="game"></canvas>
 
-    <div id="hudCol" class="hud-col">
+    <div id="marketHud" class="hud-col">
       <header class="hud-top">
         <div class="brand">
           <span class="logo">🛒</span>
@@ -41,6 +41,7 @@
         <button type="button" id="settingsBtn" class="icon-btn" aria-label="Ayarlar">⚙</button>
       </header>
 
+      <div class="hud-compact-row">
       <div id="dirtHud" class="dirt-hud">
         <div class="dirt-k">KALAN KİR</div>
         <div class="dirt-row">
@@ -63,6 +64,7 @@
           <span class="k">Skor</span>
           <span class="v" id="scoreVal">0</span>
         </div>
+      </div>
       </div>
 
       <div class="guide-slot">
@@ -105,6 +107,66 @@
       </div>
     </div>
 
+    <div id="hayriHud" class="hud-col hayri-hud" hidden>
+      <header class="hud-top">
+        <div class="brand hp-brand">
+          <span class="logo">⚡</span>
+          <strong>Hayri Pıttık</strong>
+        </div>
+        <div class="round-chip" id="hpRoundChip">Raunt 1 · 3:00</div>
+        <button type="button" id="hpFsBtn" class="fs-chip" aria-label="Tam ekran">⛶ Tam Ekran</button>
+        <button type="button" id="hpSettingsBtn" class="icon-btn" aria-label="Ayarlar">⚙</button>
+      </header>
+
+      <div class="hp-score-row">
+      <div class="hp-score">
+        <div class="hp-side h">
+          <span class="hp-name">HAYRİ <i id="hpShieldH" hidden>🛡️</i></span>
+          <b id="hpWinsH">0</b> <small>raunt</small>
+          <em id="hpCountH">0</em> kişi · <span id="hpPowerH">0</span>
+        </div>
+        <div class="hp-side v">
+          <span class="hp-name">VOLDİŞ <i id="hpShieldV" hidden>🛡️</i></span>
+          <b id="hpWinsV">0</b> <small>raunt</small>
+          <em id="hpCountV">0</em> kişi · <span id="hpPowerV">0</span>
+        </div>
+      </div>
+
+      <div class="hp-clash">
+        <div class="hp-clash-labs"><span>HAYRİ</span><span>VOLDİŞ</span></div>
+        <div class="hp-track">
+          <i id="hpFillH" class="hp-fill h"></i>
+          <i id="hpFillV" class="hp-fill v"></i>
+          <b id="hpMarker" class="hp-marker">✦</b>
+        </div>
+      </div>
+      </div>
+
+      <div class="guide-slot">
+        <aside class="guide-main">
+          <div class="guide-k">NASIL OYNANIR</div>
+          <div id="hpGuideBody" class="guide-body"></div>
+        </aside>
+        <div id="hpBanner" class="event-banner" hidden></div>
+      </div>
+
+      <div class="hud-lists">
+        <div class="boards">
+          <div class="board">
+            <div class="board-h">⚡ Top Destek</div>
+            <ol id="hpTopList"></ol>
+          </div>
+        </div>
+        <aside class="feed" id="hpFeed" aria-live="polite"></aside>
+      </div>
+
+      <div id="hpWinOverlay" class="hp-win" hidden>
+        <strong id="hpWinTitle">HAYRİ KAZANDI!</strong>
+        <span id="hpWinMvp">MVP: @—</span>
+      </div>
+    </div>
+    <div id="hpFlash" class="hp-flash"></div>
+
     <div id="comboPop" class="combo-pop" hidden></div>
     <button type="button" id="soundPill" class="sound-pill locked" aria-label="Sesi aç">🔇 Sesi Aç</button>
   </div>
@@ -134,6 +196,13 @@
       <div class="row">
         <button type="button" id="fsSettingsBtn" class="ghost full">⛶ Tam Ekran</button>
       </div>
+      <label>Oyun Değiştir
+        <select id="gameMode">
+          <option value="market">Zeyd Süper Market</option>
+          <option value="hayri">Hayri Pıttık</option>
+        </select>
+      </label>
+      <p class="muted tight">Aynı yayın bağlantısı her iki oyunda da çalışır. Seçim bu cihazda saklanır.</p>
       <label>Grafik kalitesi
         <select id="quality">
           <option value="dusuk">Düşük</option>
@@ -157,6 +226,8 @@
         <button type="button" class="test-btn" data-test="kugu">🦢 Kuğu 699</button>
         <button type="button" class="test-btn" data-test="galaxy">🌌 Galaxy 1000</button>
         <button type="button" class="test-btn" data-test="katil">💬 katıl</button>
+        <button type="button" class="test-btn" data-test="hayri">💬 hayri</button>
+        <button type="button" class="test-btn" data-test="voldis">💬 voldiş</button>
         <button type="button" class="test-btn" data-test="saldir">💬 saldır</button>
         <button type="button" class="test-btn" data-test="kirlet">💬 kirlet</button>
         <button type="button" class="test-btn" data-test="mavi">💬 mavi</button>
@@ -166,7 +237,7 @@
         <button type="button" class="test-btn" data-test="share">🔁 Paylaş</button>
       </div>
       <p id="settingsMsg" class="msg" hidden></p>
-      <p class="muted tight credits-note">3D: Kenney, Quaternius, Poly Haven, ambientCG (CC0). Ayrıntı: RESEARCH.md / assets/CREDITS.txt</p>
+      <p class="muted tight credits-note">3D: Kenney, Quaternius, Poly Haven, ambientCG (CC0). Hayri Pıttık özgün parodi; ticari marka/karakter kopyası yok. Ayrıntı: RESEARCH.md / CREDITS.txt</p>
       <button type="button" id="closeSettings" class="ghost full">Kapat</button>
     </div>
   </div>

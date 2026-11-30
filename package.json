@@ -1,9 +1,9 @@
 {
   "name": "market-temizleme-live",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "private": true,
   "type": "module",
-  "description": "Zeyd Süper Market — TikTok ve YouTube canlı yayın izleyici etkileşim oyunu",
+  "description": "Zeyd Süper Market / Hayri Pıttık — TikTok ve YouTube canlı yayın izleyici etkileşim oyunu",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
