@@ -1,4 +1,4 @@
-/* Hayri Pıttık — 1.8.0  (parody duel, no third-party franchise assets) */
+/* Hayri Pıttık — 1.8.1  (parody duel, no third-party franchise assets) */
 import * as THREE from "three";
 import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -1234,14 +1234,23 @@ function updateFx(dt) {
 }
 
 /* -------------------- audio -------------------- */
-function sfxPlay(kind) {
+function sfxReady() {
   const sfx = _hooks.sfx;
-  const ctx = sfx?.ensure?.() || sfx?.ctx;
-  if (!ctx) return;
+  if (!sfx) return null;
+  if (!sfx.unlocked) return null;
+  const ctx = sfx.ensure?.() || sfx.ctx;
+  if (!ctx) return null;
+  try { if (ctx.state === "suspended") ctx.resume(); } catch {}
+  if (ctx.state === "suspended") return null;
+  return { sfx, ctx, master: sfx.master || ctx.destination };
+}
+
+function sfxPlay(kind) {
+  const rec = sfxReady();
+  if (!rec) return;
+  const { ctx, master } = rec;
   try {
-    if (ctx.state === "suspended") ctx.resume();
     const now = ctx.currentTime;
-    const master = sfx.master || ctx.destination;
     const o = ctx.createOscillator();
     const g = ctx.createGain();
     o.connect(g); g.connect(master);
@@ -1281,6 +1290,381 @@ function startHum(ctx, master) {
   o1.connect(g); o2.connect(g); g.connect(master);
   o1.start(); o2.start();
   _w.hum = { o1, o2, g };
+}
+
+const SPELL_SOUNDS = [
+  { key: "rose", kinds: ["spray", "perfume"], label: "Rose", icon: "🌹", file: "hp-sfx-rose.mp3", line: "Lumos-maş!" },
+  { key: "heart", kinds: ["heal"], label: "Finger Heart", icon: "💛", file: "hp-sfx-heart.mp3", line: "Protego-ğğ!" },
+  { key: "buket", kinds: ["broom"], label: "Buket", icon: "💐", file: "hp-sfx-buket.mp3", line: "Ekspelli-ayran-mus!" },
+  { key: "donat", kinds: ["bleach"], label: "Donat", icon: "🍩", file: "hp-sfx-donat.mp3", line: "Sersemlet-mez misin!" },
+  { key: "cay", kinds: ["tea"], label: "Çay", icon: "🍵", file: "hp-sfx-cay.mp3", line: "Demlius Maksimus!" },
+  { key: "genius", kinds: ["dance"], label: "Genius", icon: "🧠", file: "hp-sfx-genius.mp3", line: "Halayus Oynamus!" },
+  { key: "creature", kinds: ["attack-mop"], label: "100+", icon: "🐉", file: "hp-sfx-creature.mp3", line: "Ejderhus Gelirus!" },
+  { key: "corgi", kinds: ["corgi", "rescue"], label: "Corgi", icon: "🐕", file: "hp-sfx-corgi.mp3", line: "Işık ruhu, kuzum!" },
+  { key: "moneygun", kinds: ["attack-cart"], label: "Money Gun", icon: "☄️", file: "hp-sfx-moneygun.mp3", line: "Meteorus Yağmurus!" },
+  { key: "kugu", kinds: ["swan-mess"], label: "Kuğu", icon: "🦢", file: "hp-sfx-kugu.mp3", line: "Dalgaa Kaldıraa!" },
+  { key: "galaxy", kinds: ["attack-boss"], label: "Galaxy", icon: "🌌", file: "hp-sfx-galaxy.mp3", line: "Avada Kebabra!" },
+  { key: "lion", kinds: ["chaos"], label: "Lion", icon: "🦁", file: "hp-sfx-lion.mp3", line: "Kazandık Kardeşiiim-us!" },
+  { key: "nearwin", kinds: ["attack-store"], label: "5000+", icon: "💎", file: "hp-sfx-nearwin.mp3", line: "" },
+];
+const SPELL_BY_KIND = {};
+for (const row of SPELL_SOUNDS) for (const k of row.kinds) SPELL_BY_KIND[k] = row;
+
+const IDB_NAME = "hayri-pittik-sfx";
+const IDB_STORE = "clips";
+const _sfxMem = {
+  dbp: null,
+  defaults: new Map(), // key -> 'yes' | 'no' | Promise
+  cache: new Map(),    // key -> { buffer, src, name }
+  playing: [],         // { src, stop }
+  pending: [],         // { key, buffer }
+};
+
+function openSfxDb() {
+  if (_sfxMem.dbp) return _sfxMem.dbp;
+  _sfxMem.dbp = new Promise((resolve, reject) => {
+    if (!window.indexedDB) { resolve(null); return; }
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => resolve(null);
+  });
+  return _sfxMem.dbp;
+}
+
+async function idbGet(key) {
+  const db = await openSfxDb();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const r = db.transaction(IDB_STORE, "readonly").objectStore(IDB_STORE).get(key);
+      r.onsuccess = () => resolve(r.result || null);
+      r.onerror = () => resolve(null);
+    } catch { resolve(null); }
+  });
+}
+async function idbSet(key, val) {
+  const db = await openSfxDb();
+  if (!db) return false;
+  return new Promise((resolve) => {
+    try {
+      const r = db.transaction(IDB_STORE, "readwrite").objectStore(IDB_STORE).put(val, key);
+      r.onsuccess = () => resolve(true);
+      r.onerror = () => resolve(false);
+    } catch { resolve(false); }
+  });
+}
+async function idbDel(key) {
+  const db = await openSfxDb();
+  if (!db) return false;
+  return new Promise((resolve) => {
+    try {
+      const r = db.transaction(IDB_STORE, "readwrite").objectStore(IDB_STORE).delete(key);
+      r.onsuccess = () => resolve(true);
+      r.onerror = () => resolve(false);
+    } catch { resolve(false); }
+  });
+}
+
+async function probeDefaultFile(row) {
+  if (_sfxMem.defaults.has(row.key)) return _sfxMem.defaults.get(row.key) === "yes";
+  const p = (async () => {
+    try {
+      const res = await fetch("/" + row.file, { method: "HEAD", cache: "no-cache" });
+      if (res.ok) { _sfxMem.defaults.set(row.key, "yes"); return true; }
+    } catch {}
+    try {
+      const res = await fetch("/" + row.file, { method: "GET", headers: { Range: "bytes=0-1" }, cache: "no-cache" });
+      if (res.ok) { _sfxMem.defaults.set(row.key, "yes"); return true; }
+    } catch {}
+    _sfxMem.defaults.set(row.key, "no");
+    return false;
+  })();
+  _sfxMem.defaults.set(row.key, p.then((ok) => (ok ? "yes" : "no")));
+  return p;
+}
+
+async function decodeClip(ctx, data) {
+  const buf = data instanceof ArrayBuffer ? data : await data.arrayBuffer();
+  return await ctx.decodeAudioData(buf.slice(0));
+}
+
+async function loadSpellBuffer(row) {
+  const rec = sfxReady();
+  if (!rec) return null;
+  const { ctx } = rec;
+  const over = await idbGet(row.key);
+  if (over && over.blob) {
+    const cached = _sfxMem.cache.get(row.key);
+    if (cached && cached.src === "override" && cached.name === over.name) return cached.buffer;
+    try {
+      const buffer = await decodeClip(ctx, over.blob);
+      _sfxMem.cache.set(row.key, { buffer, src: "override", name: over.name || "ozel.mp3" });
+      return buffer;
+    } catch { /* fall through to default */ }
+  }
+  const cached = _sfxMem.cache.get(row.key);
+  if (cached && cached.src === "default") return cached.buffer;
+  const has = await probeDefaultFile(row);
+  if (!has) return null;
+  try {
+    const res = await fetch("/" + row.file, { cache: "force-cache" });
+    if (!res.ok) return null;
+    const buffer = await decodeClip(ctx, await res.arrayBuffer());
+    _sfxMem.cache.set(row.key, { buffer, src: "default", name: row.file });
+    return buffer;
+  } catch { return null; }
+}
+
+function noiseBuf(ctx, dur, color = "white") {
+  const n = Math.max(1, (ctx.sampleRate * dur) | 0);
+  const buf = ctx.createBuffer(1, n, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < n; i++) {
+    const w = Math.random() * 2 - 1;
+    if (color === "brown") { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; }
+    else if (color === "pink") { last = 0.98 * last + 0.02 * w; d[i] = last * 2.2 + w * 0.25; }
+    else d[i] = w;
+  }
+  return buf;
+}
+
+function playTone(ctx, master, { type = "sine", freq = 440, endFreq, dur = 0.2, peak = 0.1, at = 0, q }) {
+  const t0 = ctx.currentTime + (at || 0);
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(Math.max(20, freq), t0);
+  if (endFreq) o.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t0 + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(master);
+  o.start(t0); o.stop(t0 + dur + 0.02);
+}
+
+function playNoise(ctx, master, { dur = 0.25, peak = 0.1, at = 0, type = "bandpass", freq = 800, endFreq, color = "white", q = 1.2 }) {
+  const t0 = ctx.currentTime + (at || 0);
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuf(ctx, Math.max(dur, 0.05), color);
+  const f = ctx.createBiquadFilter();
+  f.type = type;
+  f.frequency.setValueAtTime(Math.max(40, freq), t0);
+  if (endFreq) f.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), t0 + dur);
+  f.Q.value = q;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t0 + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  src.connect(f); f.connect(g); g.connect(master);
+  src.start(t0); src.stop(t0 + dur + 0.02);
+}
+
+function playSpellEffect(key) {
+  const rec = sfxReady();
+  if (!rec) return;
+  const { ctx, master } = rec;
+  try {
+    if (key === "rose") {
+      playNoise(ctx, master, { dur: 0.28, peak: 0.1, type: "bandpass", freq: 1600, endFreq: 500, color: "pink", q: 0.8 });
+      playTone(ctx, master, { type: "sine", freq: 980, endFreq: 1400, dur: 0.16, peak: 0.07, at: 0.05 });
+    } else if (key === "heart") {
+      playTone(ctx, master, { type: "triangle", freq: 523, dur: 0.22, peak: 0.08 });
+      playTone(ctx, master, { type: "sine", freq: 784, dur: 0.3, peak: 0.07, at: 0.05 });
+      playTone(ctx, master, { type: "sine", freq: 1046, dur: 0.35, peak: 0.05, at: 0.1 });
+      playNoise(ctx, master, { dur: 0.2, peak: 0.04, type: "highpass", freq: 1800, color: "white" });
+    } else if (key === "buket") {
+      playNoise(ctx, master, { dur: 0.22, peak: 0.14, type: "bandpass", freq: 1400, endFreq: 280, color: "white", q: 1.4 });
+      playTone(ctx, master, { type: "sawtooth", freq: 880, endFreq: 160, dur: 0.2, peak: 0.08 });
+      playTone(ctx, master, { type: "square", freq: 240, endFreq: 80, dur: 0.12, peak: 0.04, at: 0.08 });
+    } else if (key === "donat") {
+      playTone(ctx, master, { type: "sine", freq: 220, endFreq: 160, dur: 0.45, peak: 0.08 });
+      playTone(ctx, master, { type: "sine", freq: 233, endFreq: 150, dur: 0.45, peak: 0.07 });
+      playNoise(ctx, master, { dur: 0.35, peak: 0.08, type: "lowpass", freq: 500, color: "pink" });
+    } else if (key === "cay") {
+      playTone(ctx, master, { type: "sine", freq: 784, dur: 0.1, peak: 0.06 });
+      playTone(ctx, master, { type: "sine", freq: 988, dur: 0.12, peak: 0.05, at: 0.08 });
+      playTone(ctx, master, { type: "sine", freq: 1174, dur: 0.14, peak: 0.04, at: 0.16 });
+      playNoise(ctx, master, { dur: 0.28, peak: 0.045, type: "highpass", freq: 1400, color: "white", at: 0.04 });
+    } else if (key === "genius") {
+      [392, 494, 587, 698, 587].forEach((f, i) => {
+        playTone(ctx, master, { type: i % 2 ? "triangle" : "square", freq: f, dur: 0.11, peak: 0.055, at: i * 0.1 });
+      });
+      playNoise(ctx, master, { dur: 0.3, peak: 0.03, type: "highpass", freq: 2000, color: "white" });
+    } else if (key === "creature") {
+      playTone(ctx, master, { type: "sawtooth", freq: 90, endFreq: 42, dur: 0.55, peak: 0.12 });
+      playTone(ctx, master, { type: "square", freq: 58, endFreq: 30, dur: 0.6, peak: 0.07 });
+      playNoise(ctx, master, { dur: 0.55, peak: 0.16, type: "bandpass", freq: 220, endFreq: 80, color: "brown", q: 0.7 });
+    } else if (key === "corgi") {
+      playTone(ctx, master, { type: "sine", freq: 620, endFreq: 980, dur: 0.2, peak: 0.08 });
+      playTone(ctx, master, { type: "triangle", freq: 1240, endFreq: 1600, dur: 0.18, peak: 0.05, at: 0.06 });
+      playNoise(ctx, master, { dur: 0.22, peak: 0.07, type: "bandpass", freq: 1800, endFreq: 900, color: "pink" });
+    } else if (key === "moneygun") {
+      [0, 0.14, 0.28].forEach((at, i) => {
+        playTone(ctx, master, { type: "sine", freq: 110 - i * 22, endFreq: 36, dur: 0.32, peak: 0.22 - i * 0.04, at });
+        playNoise(ctx, master, { dur: 0.28, peak: 0.14, type: "lowpass", freq: 300, color: "brown", at });
+      });
+    } else if (key === "kugu") {
+      playNoise(ctx, master, { dur: 0.7, peak: 0.18, type: "lowpass", freq: 420, endFreq: 90, color: "brown", q: 0.5 });
+      playTone(ctx, master, { type: "sine", freq: 70, endFreq: 32, dur: 0.7, peak: 0.2 });
+      playTone(ctx, master, { type: "triangle", freq: 180, endFreq: 60, dur: 0.45, peak: 0.08, at: 0.1 });
+    } else if (key === "galaxy") {
+      playNoise(ctx, master, { dur: 0.85, peak: 0.22, type: "lowpass", freq: 200, endFreq: 60, color: "brown" });
+      playTone(ctx, master, { type: "sine", freq: 55, endFreq: 24, dur: 0.8, peak: 0.32 });
+      playNoise(ctx, master, { dur: 0.35, peak: 0.12, type: "highpass", freq: 2000, color: "white", at: 0.08 });
+      playTone(ctx, master, { type: "sawtooth", freq: 240, endFreq: 70, dur: 0.28, peak: 0.06, at: 0.12 });
+    } else if (key === "lion") {
+      playTone(ctx, master, { type: "sawtooth", freq: 130, endFreq: 80, dur: 0.35, peak: 0.12 });
+      playTone(ctx, master, { type: "triangle", freq: 196, dur: 0.4, peak: 0.1, at: 0.08 });
+      playTone(ctx, master, { type: "triangle", freq: 262, dur: 0.5, peak: 0.09, at: 0.16 });
+      playTone(ctx, master, { type: "sine", freq: 50, endFreq: 28, dur: 0.7, peak: 0.24, at: 0.1 });
+      playNoise(ctx, master, { dur: 0.5, peak: 0.14, type: "lowpass", freq: 250, color: "brown", at: 0.08 });
+    } else if (key === "nearwin") {
+      playTone(ctx, master, { type: "sine", freq: 80, endFreq: 40, dur: 0.6, peak: 0.26 });
+      playTone(ctx, master, { type: "triangle", freq: 330, endFreq: 520, dur: 0.45, peak: 0.08 });
+      playNoise(ctx, master, { dur: 0.5, peak: 0.12, type: "lowpass", freq: 200, color: "brown" });
+    } else {
+      playNoise(ctx, master, { dur: 0.22, peak: 0.1, type: "bandpass", freq: 900, endFreq: 300, color: "pink" });
+      playTone(ctx, master, { type: "triangle", freq: 200, endFreq: 80, dur: 0.18, peak: 0.07 });
+    }
+  } catch {}
+}
+
+function startVoice(buffer, key) {
+  const rec = sfxReady();
+  if (!rec || !buffer) return;
+  const { ctx, master } = rec;
+  const src = ctx.createBufferSource();
+  const g = ctx.createGain();
+  g.gain.value = 0.95;
+  src.buffer = buffer;
+  src.connect(g); g.connect(master);
+  const entry = { src, key, stop() { try { src.stop(); } catch {} } };
+  const done = () => {
+    const i = _sfxMem.playing.indexOf(entry);
+    if (i >= 0) _sfxMem.playing.splice(i, 1);
+    const next = _sfxMem.pending.shift();
+    if (next) startVoice(next.buffer, next.key);
+  };
+  src.onended = done;
+  try { src.start(); } catch { return; }
+  _sfxMem.playing.push(entry);
+}
+
+function enqueueVoice(key, buffer, { force = false } = {}) {
+  if (!buffer) return;
+  if (force && _sfxMem.playing.length >= 2) {
+    const old = _sfxMem.playing.shift();
+    old?.stop?.();
+  }
+  if (_sfxMem.playing.length >= 2) {
+    if (_sfxMem.pending.length >= 3) _sfxMem.pending.shift();
+    _sfxMem.pending.push({ key, buffer });
+    return;
+  }
+  startVoice(buffer, key);
+}
+
+async function playSpellSound(keyOrKind, opts = {}) {
+  const row = SPELL_SOUNDS.find((r) => r.key === keyOrKind) || SPELL_BY_KIND[keyOrKind];
+  if (!row) return;
+  if (opts.unlock && _hooks.sfx?.unlock) {
+    try { await _hooks.sfx.unlock(); } catch {}
+  }
+  if (!sfxReady()) return;
+  playSpellEffect(row.key);
+  const buf = await loadSpellBuffer(row);
+  if (buf) enqueueVoice(row.key, buf, { force: !!opts.test });
+}
+
+function playGiftSpell(kind) {
+  const row = SPELL_BY_KIND[kind];
+  if (row) playSpellSound(row.key);
+  else {
+    // unclassified small gift (rose-like fallback)
+    playSpellEffect("rose");
+  }
+}
+
+async function setSpellClip(key, file) {
+  if (!file) return false;
+  const row = SPELL_SOUNDS.find((r) => r.key === key);
+  if (!row) return false;
+  const rec = { name: file.name || "ozel.mp3", type: file.type || "audio/mpeg", blob: file, savedAt: Date.now() };
+  const ok = await idbSet(key, rec);
+  _sfxMem.cache.delete(key);
+  return ok;
+}
+
+async function clearSpellClip(key) {
+  await idbDel(key);
+  _sfxMem.cache.delete(key);
+  return true;
+}
+
+async function clipStatus(row) {
+  const over = await idbGet(row.key);
+  const hasDefault = await probeDefaultFile(row);
+  if (over && over.blob) return { kind: "override", name: over.name || "özel.mp3", hasDefault };
+  if (hasDefault) return { kind: "default", name: row.file, hasDefault };
+  return { kind: "none", name: "", hasDefault: false };
+}
+
+async function renderSpellSettings(box) {
+  if (!box) return;
+  box.innerHTML = "";
+  for (const row of SPELL_SOUNDS) {
+    const st = await clipStatus(row);
+    const el = document.createElement("div");
+    el.className = "spell-sfx-row";
+    const clipLabel = st.kind === "override"
+      ? `Özel: ${st.name}`
+      : st.kind === "default"
+        ? st.name
+        : "Yok (sadece efekt)";
+    el.innerHTML = `
+      <div class="spell-sfx-meta">
+        <strong>${row.icon} ${row.label}</strong>
+        ${row.line ? `<em>${escapeHtml(row.line)}</em>` : ""}
+        <span class="spell-sfx-file" data-clip>${escapeHtml(clipLabel)}</span>
+      </div>
+      <div class="spell-sfx-actions">
+        <button type="button" class="test-btn" data-spell-test="${row.key}">Çal</button>
+        <label class="test-btn spell-sfx-upload">Yükle
+          <input type="file" accept="audio/mpeg,audio/mp3,audio/ogg,audio/wav,.mp3,.ogg,.wav" data-spell-file="${row.key}" hidden />
+        </label>
+        <button type="button" class="test-btn ghost-mini" data-spell-reset="${row.key}" ${st.kind === "override" ? "" : "hidden"}>Sıfırla</button>
+      </div>`;
+    box.appendChild(el);
+  }
+  if (!box.dataset.bound) {
+    box.dataset.bound = "1";
+    box.addEventListener("click", async (e) => {
+      const test = e.target.closest("[data-spell-test]");
+      if (test) {
+        e.preventDefault();
+        playSpellSound(test.getAttribute("data-spell-test"), { unlock: true, test: true });
+        return;
+      }
+      const reset = e.target.closest("[data-spell-reset]");
+      if (reset) {
+        e.preventDefault();
+        await clearSpellClip(reset.getAttribute("data-spell-reset"));
+        await renderSpellSettings(box);
+      }
+    });
+    box.addEventListener("change", async (e) => {
+      const inp = e.target.closest("[data-spell-file]");
+      if (!inp || !inp.files || !inp.files[0]) return;
+      await setSpellClip(inp.getAttribute("data-spell-file"), inp.files[0]);
+      inp.value = "";
+      await renderSpellSettings(box);
+    });
+  }
 }
 
 /* -------------------- gameplay -------------------- */
@@ -1353,6 +1737,7 @@ function applyGift(user, resolved) {
   viewerOf(user).power += d;
   s.power += d;
   s.castT = 0.6;
+  playGiftSpell(kind);
 
   if (kind === "heal") {
     _st.shieldT[team] = Math.max(_st.shieldT[team], 6);
@@ -1943,4 +2328,9 @@ export const HayriGame = {
   /* test helpers */
   forceKo(team = HAYRI, mvp = "zeyd") { instantWin(team, mvp); },
   effectLabels: HAYRI_EFFECT_LABELS,
+  spellSounds: SPELL_SOUNDS,
+  playSpellSound,
+  setSpellClip,
+  clearSpellClip,
+  renderSpellSettings,
 };

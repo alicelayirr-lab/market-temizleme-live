@@ -26,7 +26,7 @@ for (const assetsDir of [
   }
 }
 // Fallback: assets uploaded flat to repo root (GitHub web upload without folders)
-const FLAT_ASSET_RE = /^\/assets\/(?:tex\/)?([A-Za-z0-9._-]+\.(?:glb|gltf|hdr|jpg|jpeg|png|webp|ktx2|bin|txt))$/i;
+const FLAT_ASSET_RE = /^\/assets\/(?:tex\/)?([A-Za-z0-9._-]+\.(?:glb|gltf|hdr|jpg|jpeg|png|webp|ktx2|bin|txt|mp3|ogg|wav))$/i;
 app.get(/^\/assets\/.*/, (req, res, next) => {
   const m = FLAT_ASSET_RE.exec(req.path);
   if (!m) return next();
@@ -49,6 +49,16 @@ for (const name of ["hayri.js"]) {
   });
 }
 
+
+// Audio (and other flat files) uploaded to repo root must also be served at "/name.mp3".
+app.get(/^\/([A-Za-z0-9._-]+\.(?:mp3|ogg|wav))$/i, (req, res, next) => {
+  const name = path.basename(req.path);
+  for (const dir of [path.join(__dirname, "public"), __dirname]) {
+    const f = path.join(dir, name);
+    if (fs.existsSync(f)) return res.sendFile(f, { maxAge: "7d" });
+  }
+  next();
+});
 
 const DATA_DIR = path.join(__dirname, "data");
 const PLAYERS_FILE = path.join(DATA_DIR, "players.json");

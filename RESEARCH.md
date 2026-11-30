@@ -141,3 +141,7 @@ Modeller gltf-transform ile birleştirildi / sadeleştirildi (quantize, kullanı
 ## v1.8.0 — Hayri Pıttık
 
 Second live game mode, switched from Ayarlar → Oyun Değiştir or `?oyun=hayri` (persisted in `mt-settings.oyun`). Same TikTok/YouTube connector; events route to the active mode. Gift mapping ids are shared; Hayri interprets them as duel spells (Rose = push, Finger Heart = shield, Buket = Ekspelliyarmus, Donat = blind, Çay = stamina, Genius = dance, 100+ = creature, Corgi = light-spirit charge, Money Gun = meteor, Kuğu = Dev Dalga, Galaxy = ultimate, 5000+ = near-win, Lion = instant round). No third-party franchise names, logos, film likeness or ripped models. CC0: Poly Haven kloofendal_overcast_puresky, ambientCG paving/brick/rock; original stylized characters and ruins.
+
+## v1.8.1 — Hayri hediye sesleri
+
+Gift-specific voice lines (user-provided mp3, served flat as `hp-sfx-<hediye>.mp3`) play when that gift fires, layered with an original procedural WebAudio spell effect (whoosh/zap/boom/thunder, distinct per gift). Gifts without a clip get only the effect. Playback respects Sesi Aç / audio unlock; at most two voice lines overlap (extras queue). Ayarlar (Hayri mode) has a per-gift sound row: current clip, play/test, and an mp3 file picker stored in IndexedDB. Server FLAT_ASSET_RE accepts mp3/ogg/wav and also serves those files from the repo root.

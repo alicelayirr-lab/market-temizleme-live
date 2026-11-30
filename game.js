@@ -3848,6 +3848,16 @@ function bindFullscreen() {
   syncFsButtons();
 }
 
+
+function refreshSpellSettings() {
+  const wrap = document.getElementById("hpSpellSoundsWrap");
+  const box = document.getElementById("hpSpellSounds");
+  if (wrap) wrap.hidden = state.mode !== "hayri";
+  if (state.mode === "hayri" && box && HayriGame.renderSpellSettings) {
+    HayriGame.renderSpellSettings(box);
+  }
+}
+
 async function setGameMode(mode, { persist = true } = {}) {
   if (mode !== "hayri") mode = "market";
   const modeSel = document.getElementById("gameMode");
@@ -3873,6 +3883,7 @@ async function setGameMode(mode, { persist = true } = {}) {
     if (marketHud) marketHud.hidden = true;
     setLoader("Hazır", true);
     renderGiftMap();
+    refreshSpellSettings();
     onResize();
   } else {
     HayriGame.stop();
@@ -3891,17 +3902,18 @@ async function setGameMode(mode, { persist = true } = {}) {
       onResize();
     }
     renderGiftMap();
+    refreshSpellSettings();
   }
 }
 
 function bindUi() {
   bindFullscreen();
   const hpSet = document.getElementById("hpSettingsBtn");
-  if (hpSet) hpSet.addEventListener("click", () => { el.settings.hidden = false; renderGiftMap(); sfx.click(); });
+  if (hpSet) hpSet.addEventListener("click", () => { el.settings.hidden = false; renderGiftMap(); refreshSpellSettings(); sfx.click(); });
   const hpFs = document.getElementById("hpFsBtn");
   if (hpFs) hpFs.addEventListener("click", () => { sfx.click(); toggleFullscreen(); });
 
-  el.settingsBtn.addEventListener("click", () => { el.settings.hidden = false; renderGiftMap(); sfx.click(); });
+  el.settingsBtn.addEventListener("click", () => { el.settings.hidden = false; renderGiftMap(); refreshSpellSettings(); sfx.click(); });
   el.closeSettings.addEventListener("click", () => { readGiftMapFromDom(); el.settings.hidden = true; });
   el.connectBtn.addEventListener("click", () => {
     saveFields();

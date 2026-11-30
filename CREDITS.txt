@@ -1,4 +1,4 @@
-Zeyd Süper Market / Hayri Pıttık 3D assets (v1.8.0)
+Zeyd Süper Market / Hayri Pıttık 3D assets (v1.8.1)
 All of the following are CC0 1.0 Universal (public domain). Attribution is not required; we credit the authors with thanks.
 
 Kenney (www.kenney.nl) — CC0 1.0
@@ -32,3 +32,16 @@ Hayri Pıttık additional CC0 (v1.8.0)
     https://polyhaven.com/a/kloofendal_overcast_puresky
   • ambientCG — PavingStones070 (hp-ground-*), Bricks075A (hp-wall-*), Rock051 (hp-rock-*)
 Hayri and Voldiş characters, beams, creatures and courtyard layout are original stylized meshes (not based on any film likeness or ripped models). The mode is a comedic Turkish parody; it does not use copyrighted names, logos or franchise assets.
+
+Hayri Pıttık gift spell voices (v1.8.1)
+  User-provided original recordings / TTS (not film or soundtrack rips).
+  Bundled as flat files (trimmed, ~-16 LUFS):
+    hp-sfx-rose.mp3      Rose        — “Lumos-maş!”
+    hp-sfx-buket.mp3     Buket       — “Ekspelli-ayran-mus!”
+    hp-sfx-donat.mp3     Donat       — “Sersemletmez!”
+    hp-sfx-genius.mp3    Genius      — “Halayus Maxim” (closest; see note)
+    hp-sfx-corgi.mp3     Corgi       — “Ekspekto Kebabus” (closest; see note)
+    hp-sfx-galaxy.mp3    Galaxy      — “Avada Kebabus”
+  Other gifts have no default clip (procedural effect only) unless the streamer
+  uploads one from Ayarlar → Hediye sesleri (stored on this device).
+  Procedural whoosh/zap/boom/thunder layers are original WebAudio synthesis.

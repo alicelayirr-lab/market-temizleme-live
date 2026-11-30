@@ -501,3 +501,17 @@ body.mode-hayri:not(.mode-hayri) #hayriHud { display: none; }
   .dirt-n { font-size: 12px; }
   .hud-lists, .board, .feed { height: 34px; min-height: 34px; }
 }
+
+.spell-sfx { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.spell-sfx-row {
+  display: flex; gap: 8px; align-items: center; justify-content: space-between;
+  background: #0e141c; border: 1px solid var(--line); border-radius: 10px; padding: 7px 8px;
+}
+.spell-sfx-meta { min-width: 0; flex: 1; }
+.spell-sfx-meta strong { display: block; font-size: 12px; font-weight: 700; color: var(--text); }
+.spell-sfx-meta em { display: block; font-size: 10px; font-style: normal; color: var(--muted); }
+.spell-sfx-file { display: block; font-size: 10px; color: #9ec4ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+.spell-sfx-actions { display: flex; gap: 4px; flex-shrink: 0; align-items: center; }
+.spell-sfx-actions .test-btn { padding: 6px 7px; font-size: 10px; margin: 0; }
+.spell-sfx-upload { display: inline-flex; align-items: center; justify-content: center; margin: 0 !important; width: auto !important; color: var(--text) !important; font-size: 10px !important; cursor: pointer; }
+.spell-sfx-actions .ghost-mini { opacity: 0.85; }
