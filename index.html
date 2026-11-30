@@ -1,18 +1,14 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="theme-color" content="#1a140c">
-  <title>Market Temizleme</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🛒%3C/text%3E%3C/svg%3E">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0e1520" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <title>Zeyd Süper Market</title>
+  <link rel="stylesheet" href="style.css" />
   <script type="importmap">
   {
     "imports": {
@@ -26,102 +22,71 @@
   <div id="app">
     <canvas id="game"></canvas>
 
-    <div id="hud">
-      <header class="top-bar">
-        <div class="clean-wrap">
-          <div class="clean-meta">
-            <span class="clean-label">Temizlik</span>
-            <span class="clean-pct" id="cleanPct">0%</span>
-          </div>
-          <div class="clean-bar" aria-hidden="true">
-            <div class="clean-fill" id="cleanFill"></div>
-          </div>
-        </div>
-        <div class="level-badge" id="levelBadge">Seviye 1</div>
-        <div class="status-pill" id="statusPill">
-          <span class="status-dot" id="statusDot"></span>
-          <span id="statusText">Demo</span>
-        </div>
-        <button type="button" id="gearBtn" class="gear-btn" aria-label="Ayarlar">⚙</button>
-      </header>
-
-      <div class="side-panels">
-        <div class="panel leaderboard" id="leaderboard">
-          <div class="panel-title">Top Temizleyici</div>
-          <ol class="board-list" id="cleanBoard"></ol>
-          <div class="panel-title chaos-title">Top Kaos</div>
-          <ol class="board-list" id="chaosBoard"></ol>
-        </div>
-        <div class="panel feed" id="feedPanel">
-          <div class="panel-title">Canlı</div>
-          <ul class="feed-list" id="feedList"></ul>
+    <header class="hud-top">
+      <div class="brand">
+        <span class="logo">🛒</span>
+        <div>
+          <strong>Zeyd Süper Market</strong>
+          <small id="statusLine">Hazır — bağlan veya Oto-Demo</small>
         </div>
       </div>
+      <button type="button" id="settingsBtn" class="icon-btn" aria-label="Ayarlar">⚙</button>
+    </header>
 
-      <div id="eventBanner" class="event-banner" aria-live="polite"></div>
-
-      <div id="levelToast" class="level-toast"></div>
-
-      <footer class="hint-bar">
-        ❤️ Beğen = Temizle · 💬 Yorum = Robot · 🎁 Hediye = Süper Güç / Kaos
-      </footer>
+    <div class="stats">
+      <div class="stat">
+        <span class="k">Seviye</span>
+        <span class="v" id="levelVal">1</span>
+      </div>
+      <div class="stat wide">
+        <span class="k">Temizlik</span>
+        <div class="bar"><i id="cleanBar"></i></div>
+        <span class="v" id="cleanVal">100%</span>
+      </div>
+      <div class="stat">
+        <span class="k">Skor</span>
+        <span class="v" id="scoreVal">0</span>
+      </div>
     </div>
 
-    <div id="settingsOverlay" class="settings-overlay" hidden>
-      <div class="settings-drawer" role="dialog" aria-labelledby="settingsTitle">
-        <div class="drawer-handle"></div>
-        <div class="drawer-head">
-          <h2 id="settingsTitle">Ayarlar</h2>
-          <button type="button" id="closeSettings" class="icon-close" aria-label="Kapat">✕</button>
-        </div>
+    <div id="eventBanner" class="event-banner" hidden></div>
+    <button type="button" id="soundPill" class="sound-pill locked" aria-label="Sesi aç">🔇 Sesi Aç</button>
 
-        <div class="tabs" role="tablist">
-          <button type="button" class="tab active" data-tab="tiktok" role="tab">TikTok</button>
-          <button type="button" class="tab" data-tab="youtube" role="tab">YouTube</button>
-        </div>
+    <aside class="feed" id="feed" aria-live="polite"></aside>
 
-        <div class="tab-panel" id="panel-tiktok">
-          <label class="field">
-            <span>Kullanıcı adı</span>
-            <input id="tiktokUser" type="text" inputmode="text" autocomplete="off" placeholder="@kullaniciadi" spellcheck="false">
-          </label>
-        </div>
+    <footer class="hud-bottom">
+      <div class="hint">👍 Beğeni temizler · 💬 Yorum karakter çağırır · 🎁 Hediye Süper Vakum / Kaos</div>
+    </footer>
+  </div>
 
-        <div class="tab-panel" id="panel-youtube" hidden>
-          <label class="field">
-            <span>Canlı yayın linki veya video ID</span>
-            <input id="youtubeUrl" type="text" inputmode="url" autocomplete="off" placeholder="https://youtube.com/watch?v=..." spellcheck="false">
-          </label>
-          <label class="field">
-            <span>YouTube API anahtarı</span>
-            <input id="youtubeKey" type="password" autocomplete="off" placeholder="AIza... (veya sunucu .env)">
-          </label>
-        </div>
+  <div id="settings" class="sheet" hidden>
+    <div class="sheet-card">
+      <h2>Yayın Bağlantısı</h2>
+      <p class="muted">TikTok veya YouTube canlı yayınına bağlan. Telefonunda oyunu açıp ekranı paylaşman yeterli.</p>
 
-        <div class="connect-row">
-          <button type="button" id="connectBtn" class="btn primary">Bağlan</button>
-          <button type="button" id="disconnectBtn" class="btn ghost">Kes</button>
-        </div>
-        <p class="conn-status" id="connStatus">Bağlı değil</p>
+      <label>Platform
+        <select id="platform">
+          <option value="tiktok">TikTok</option>
+          <option value="youtube">YouTube</option>
+        </select>
+      </label>
 
-        <div class="toggles">
-          <label class="toggle">
-            <input type="checkbox" id="soundToggle" checked>
-            <span>Ses efektleri</span>
-          </label>
-          <label class="toggle">
-            <input type="checkbox" id="demoToggle">
-            <span>Oto-Demo (sahte izleyiciler)</span>
-          </label>
-        </div>
+      <label id="handleLabel">Kullanıcı adı veya yayın linki
+        <input id="handle" type="text" autocomplete="off" placeholder="@kullanici veya yayın URL" />
+      </label>
 
-        <div class="test-grid">
-          <button type="button" class="btn test" data-test="like">❤️ Beğeni (+10)</button>
-          <button type="button" class="btn test" data-test="chat">💬 Yorum (Robot)</button>
-          <button type="button" class="btn test" data-test="gift-small">⚡ Küçük Hediye (Süper Vakum)</button>
-          <button type="button" class="btn test" data-test="gift-big">💥 Büyük Hediye (Kaos!)</button>
-        </div>
+      <div class="row">
+        <button type="button" id="connectBtn" class="primary">Bağlan</button>
+        <button type="button" id="disconnectBtn" class="ghost">Kes</button>
       </div>
+
+      <label class="check">
+        <input type="checkbox" id="autoDemo" />
+        Oto-Demo (yayın olmadan önizleme)
+      </label>
+
+      <p id="settingsMsg" class="msg" hidden></p>
+      <button type="button" id="closeSettings" class="ghost full">Kapat</button>
     </div>
   </div>
 
