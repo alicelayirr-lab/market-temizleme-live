@@ -40,6 +40,8 @@ const el = {
   rouletteItem: document.getElementById("rouletteItem"),
   demoStartBtn: document.getElementById("demoStartBtn"),
   demoStopBtn: document.getElementById("demoStopBtn"),
+  fsBtn: document.getElementById("fsBtn"),
+  fsSettingsBtn: document.getElementById("fsSettingsBtn"),
 };
 
 const STORE = "Zeyd Süper Market";
@@ -2472,6 +2474,7 @@ function showBanner(text, attack) {
   if (!el.eventBanner) return;
   if (el.guideMain) el.guideMain.hidden = true;
   el.eventBanner.hidden = false;
+  el.eventBanner.classList.remove("wrap");
   el.eventBanner.textContent = text;
   el.eventBanner.classList.toggle("attack", !!attack);
   el.eventBanner.classList.remove("show");
@@ -2955,7 +2958,128 @@ function saveFields() {
     localStorage.setItem("mt-settings", JSON.stringify({ platform: el.platform.value, handle: el.handle.value }));
   } catch {}
 }
+
+/* -------------------- fullscreen -------------------- */
+function installWebManifest() {
+  if (document.querySelector('link[rel="manifest"]')) return;
+  const manifest = {
+    name: "Zeyd Süper Market",
+    short_name: "Zeyd Market",
+    display: "fullscreen",
+    orientation: "portrait",
+    start_url: ".",
+    background_color: "#1a1612",
+    theme_color: "#1a1612",
+    icons: [{ src: "favicon.svg", sizes: "any", type: "image/svg+xml" }],
+  };
+  const link = document.createElement("link");
+  link.rel = "manifest";
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" }));
+  document.head.appendChild(link);
+}
+function isStandaloneApp() {
+  return window.navigator.standalone === true
+    || (window.matchMedia && (matchMedia("(display-mode: fullscreen)").matches || matchMedia("(display-mode: standalone)").matches));
+}
+function fullscreenElement() {
+  return document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement || null;
+}
+function canRequestFullscreen() {
+  const n = document.documentElement;
+  return typeof (n.requestFullscreen || n.webkitRequestFullscreen || n.webkitRequestFullScreen) === "function";
+}
+function isIOSFamily() {
+  const ua = navigator.userAgent || "";
+  return /iP(hone|od|ad)/.test(ua) || (navigator.platform === "MacIntel" && (navigator.maxTouchPoints || 0) > 1);
+}
+function lockPortraitSilent() {
+  try {
+    const p = screen.orientation?.lock?.("portrait");
+    if (p && typeof p.catch === "function") p.catch(() => {});
+  } catch {}
+}
+function requestFullscreenSafe() {
+  const n = document.documentElement;
+  const fn = n.requestFullscreen || n.webkitRequestFullscreen || n.webkitRequestFullScreen;
+  if (!fn) return Promise.reject(new Error("no-fs"));
+  try {
+    return Promise.resolve(fn.call(n, { navigationUI: "hide" })).then(() => { lockPortraitSilent(); });
+  } catch (err) {
+    return Promise.reject(err);
+  }
+}
+function exitFullscreenSafe() {
+  const fn = document.exitFullscreen || document.webkitExitFullscreen || document.webkitCancelFullScreen;
+  if (!fn) return Promise.resolve();
+  try { return Promise.resolve(fn.call(document)); } catch { return Promise.resolve(); }
+}
+function showIosFullscreenHint() {
+  showBanner("iPhone'da Paylaş > Ana Ekrana Ekle ile tam ekran aç");
+  if (el.eventBanner) el.eventBanner.classList.add("wrap");
+  try { window.scrollTo(0, 1); } catch {}
+}
+let fsHideTimer = 0;
+function syncFsButtons() {
+  const on = !!fullscreenElement() || isStandaloneApp();
+  const inElFs = !!fullscreenElement();
+  const label = inElFs ? "✕ Çık" : "⛶ Tam Ekran";
+  if (el.fsBtn) {
+    el.fsBtn.textContent = label;
+    el.fsBtn.setAttribute("aria-label", inElFs ? "Tam ekrandan çık" : "Tam ekran");
+    el.fsBtn.classList.toggle("on", inElFs);
+    if (!inElFs) el.fsBtn.classList.remove("dim-hide");
+  }
+  if (el.fsSettingsBtn) el.fsSettingsBtn.textContent = inElFs ? "✕ Tam Ekrandan Çık" : "⛶ Tam Ekran";
+  document.documentElement.classList.toggle("is-fs", inElFs);
+  if (inElFs) bumpFsIdle();
+  else clearTimeout(fsHideTimer);
+}
+function bumpFsIdle() {
+  if (!fullscreenElement() || !el.fsBtn) return;
+  el.fsBtn.classList.remove("dim-hide");
+  clearTimeout(fsHideTimer);
+  fsHideTimer = setTimeout(() => {
+    if (fullscreenElement() && el.fsBtn) el.fsBtn.classList.add("dim-hide");
+  }, 5000);
+}
+function toggleFullscreen() {
+  if (fullscreenElement()) return exitFullscreenSafe();
+  if (isStandaloneApp() && !canRequestFullscreen()) {
+    lockPortraitSilent();
+    showSettingsMsg("Zaten tam ekran.", true);
+    return Promise.resolve();
+  }
+  if (!canRequestFullscreen() || (isIOSFamily() && !document.documentElement.requestFullscreen && !document.documentElement.webkitRequestFullscreen)) {
+    showIosFullscreenHint();
+    return Promise.resolve();
+  }
+  return requestFullscreenSafe().catch(() => {
+    if (isIOSFamily()) showIosFullscreenHint();
+    else showBanner("Tam ekran bu tarayıcıda açılamadı");
+  });
+}
+function bindFullscreen() {
+  installWebManifest();
+  const go = (e) => { e?.preventDefault?.(); e?.stopPropagation?.(); sfx.click(); toggleFullscreen(); };
+  if (el.fsBtn) el.fsBtn.addEventListener("click", go);
+  if (el.fsSettingsBtn) el.fsSettingsBtn.addEventListener("click", go);
+  document.addEventListener("fullscreenchange", () => { syncFsButtons(); window.dispatchEvent(new Event("resize")); });
+  document.addEventListener("webkitfullscreenchange", () => { syncFsButtons(); window.dispatchEvent(new Event("resize")); });
+  const bump = () => bumpFsIdle();
+  window.addEventListener("pointerdown", (e) => {
+    if (!fullscreenElement()) return;
+    if (el.fsBtn?.classList.contains("dim-hide")) {
+      bumpFsIdle();
+      if (e.target === el.fsBtn) return;
+    } else bump();
+  }, { passive: true });
+  window.addEventListener("touchstart", bump, { passive: true });
+  window.addEventListener("keydown", bump);
+  syncFsButtons();
+}
+
 function bindUi() {
+  bindFullscreen();
   el.settingsBtn.addEventListener("click", () => { el.settings.hidden = false; renderGiftMap(); sfx.click(); });
   el.closeSettings.addEventListener("click", () => { readGiftMapFromDom(); el.settings.hidden = true; });
   el.connectBtn.addEventListener("click", () => {
@@ -3026,5 +3150,6 @@ window.MarketGame = {
   state, world, STORE, spawnRobot, spawnMess, onLike, onChat, onGift, onShare, onFollow,
   startAttack, performHit, showBubble, sfx, resolveGift, startTeaBreak, floodFloor, foldTr,
   startDemo, stopDemo, startDisaster, startDance, applyDamage, startRoulette,
+  toggleFullscreen, fullscreenElement,
 };
 
