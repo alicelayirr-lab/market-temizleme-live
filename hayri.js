@@ -1,4 +1,4 @@
-/* Hayri Pıttık — 1.8.1  (parody duel, no third-party franchise assets) */
+/* Hayri Pıttık — 1.9.0  (parody duel, no third-party franchise assets) */
 import * as THREE from "three";
 import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -30,22 +30,22 @@ function escapeHtml(s) {
 }
 
 const GUIDE = [
-  `<div class="row-g"><span class="ic">💬</span><span><b>hayri</b> / <b>voldiş</b> yaz = takımına katıl, avluda büyücü ol</span></div>
-   <div class="row-g"><span class="ic">💬</span><span><b>saldır</b> = küçük büyü at, çarpışmayı iter</span></div>`,
-  `<div class="row-g"><span class="ic">❤️</span><span><b>Beğeni</b> = kendi takım çubuğunu biraz iter</span></div>
-   <div class="row-g"><span class="ic">🎁</span><span>İlk beğeni/hediye otomatik daha küçük takıma yazar</span></div>`,
-  `<div class="row-g"><span class="ic">🌹</span><span><b>Rose 1</b> = hafif itiş</span></div>
-   <div class="row-g"><span class="ic">💛</span><span><b>Finger Heart 5</b> = Kalkan (gelen itişi keser)</span></div>`,
-  `<div class="row-g"><span class="ic">💐</span><span><b>Buket 20</b> = <b>Ekspelliyarmus</b> — güçlü itiş</span></div>
-   <div class="row-g"><span class="ic">🍩</span><span><b>Donat 30</b> = rakibi kısa süre kör eder</span></div>`,
-  `<div class="row-g"><span class="ic">🍵</span><span><b>Çay 50</b> = dayanıklılık / çarpışmayı toparlar</span></div>
-   <div class="row-g"><span class="ic">🧠</span><span><b>Genius 50</b> = takım dansı</span></div>`,
-  `<div class="row-g"><span class="ic">🐉</span><span><b>100+ elmas</b> = yaratık çağırır, karşı tarafı vurur</span></div>
-   <div class="row-g"><span class="ic">🐕</span><span><b>Corgi 299</b> = ışıktan koruyucu hayvan hücumu</span></div>`,
-  `<div class="row-g"><span class="ic">☄️</span><span><b>Money Gun 500</b> = rakibe meteor yağmuru</span></div>
-   <div class="row-g"><span class="ic">🦢</span><span><b>Kuğu 699</b> = <b>Dev Dalga</b> — dev itiş</span></div>`,
-  `<div class="row-g"><span class="ic">🌌</span><span><b>Galaxy 1000</b> = nihai büyü, dev itiş + sahne efekti</span></div>
-   <div class="row-g"><span class="ic">💎</span><span><b>5000+</b> neredeyse kazandırır · <b>Lion 29999</b> anında raunt</span></div>`,
+  `<div class="row-g"><span class="ic">💬</span><span><b>hayri</b> / <b>voldiş</b> yaz = takıma katıl</span></div>`,
+  `<div class="row-g"><span class="ic">💬</span><span><b>saldır</b> = küçük büyü at</span></div>`,
+  `<div class="row-g"><span class="ic">❤️</span><span><b>Beğeni</b> = kendi takımını iter</span></div>`,
+  `<div class="row-g"><span class="ic">🎁</span><span>İlk beğeni/hediye küçük takıma yazar</span></div>`,
+  `<div class="row-g"><span class="ic">🌹</span><span><b>Rose</b> = hafif itiş</span></div>`,
+  `<div class="row-g"><span class="ic">💛</span><span><b>Finger Heart</b> = kalkan açar</span></div>`,
+  `<div class="row-g"><span class="ic">💐</span><span><b>Buket</b> = güçlü itiş</span></div>`,
+  `<div class="row-g"><span class="ic">🍩</span><span><b>Donat</b> = rakibi kör eder</span></div>`,
+  `<div class="row-g"><span class="ic">🍵</span><span><b>Çay</b> = dayanıklılık verir</span></div>`,
+  `<div class="row-g"><span class="ic">🧠</span><span><b>Genius</b> = takım dansı</span></div>`,
+  `<div class="row-g"><span class="ic">🐉</span><span><b>100+</b> = yaratık çağırır</span></div>`,
+  `<div class="row-g"><span class="ic">🐕</span><span><b>Corgi</b> = ışık ruhu hücumu</span></div>`,
+  `<div class="row-g"><span class="ic">☄️</span><span><b>Money Gun</b> = meteor yağmuru</span></div>`,
+  `<div class="row-g"><span class="ic">🦢</span><span><b>Kuğu</b> = Dev Dalga</span></div>`,
+  `<div class="row-g"><span class="ic">🌌</span><span><b>Galaxy</b> = nihai büyü</span></div>`,
+  `<div class="row-g"><span class="ic">💎</span><span><b>5000+</b> yakın zafer · <b>Lion</b> anında raunt</span></div>`,
 ];
 
 const HAYRI_EFFECT_LABELS = {
@@ -112,6 +112,7 @@ const _w = {
   supporters: { hayri: null, voldis: null },
   labels: [],
   fx: [],
+  floats: [],
   mountains: null,
   camBase: new THREE.Vector3(0.0, 4.7, 19.6),
   camTarget: new THREE.Vector3(0.0, 2.4, -1.4),
@@ -163,10 +164,10 @@ function makeLimb(mat, w, h, d, seg = 6) {
 
 function findBone(root, hint) {
   let found = null;
-  const h = String(hint || "").toLowerCase().replace(/[._]/g, "");
+  const h = String(hint || "").toLowerCase().replace(/[._/]/g, "");
   root.traverse((o) => {
     if (found || !o.isBone) return;
-    const n = String(o.name || "").toLowerCase().replace(/[._]/g, "");
+    const n = String(o.name || "").toLowerCase().replace(/[._/]/g, "");
     if (n.endsWith(h) || n.includes(h)) found = o;
   });
   return found;
@@ -176,8 +177,12 @@ function cloneChar(kind) {
   const gltf = _w.charLib;
   if (!gltf) return null;
   let arm = null;
+  const want = String(kind) + "/CharacterArmature";
+  const want2 = String(kind) + "CharacterArmature";
   gltf.scene.traverse((o) => {
-    if (!arm && o.name === kind + "CharacterArmature") arm = o;
+    if (arm) return;
+    const n = String(o.name || "");
+    if (n === want || n.replace(/\//g, "") === want2 || (n.includes(kind) && /armature/i.test(n))) arm = o;
   });
   if (!arm) return null;
   const root = SkeletonUtils.clone(arm);
@@ -195,6 +200,83 @@ function cloneChar(kind) {
     }
   });
   return root;
+}
+
+function findClip(kind, names, clips) {
+  clips = clips || _w.charLib?.animations || [];
+  const list = Array.isArray(names) ? names : [names];
+  for (const name of list) {
+    const hit = clips.find((a) => a.name === name)
+      || clips.find((a) => a.name === kind + "/" + name)
+      || clips.find((a) => a.name.endsWith("/" + name))
+      || clips.find((a) => a.name.includes(name));
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function makeAnimator(root, kind, clips) {
+  const mixer = new THREE.AnimationMixer(root);
+  const actions = {};
+  const map = { idle: ["Idle"], punch: ["Punch"], hit: ["RecieveHit", "ReceiveHit"], death: ["Death"], victory: ["Victory"] };
+  for (const [key, names] of Object.entries(map)) {
+    const clip = findClip(kind, names, clips);
+    if (!clip) continue;
+    const act = mixer.clipAction(clip);
+    act.enabled = true;
+    act.setEffectiveWeight(0);
+    if (key === "idle") {
+      act.setLoop(THREE.LoopRepeat, Infinity);
+      act.play();
+      act.setEffectiveWeight(1);
+    } else {
+      act.setLoop(THREE.LoopOnce, 1);
+      act.clampWhenFinished = true;
+    }
+    actions[key] = act;
+  }
+  const ctl = {
+    mixer, actions, current: "idle", kind,
+    play(name, fade = 0.12) {
+      const next = actions[name];
+      if (!next) return;
+      const cur = actions[this.current];
+      if (this.current === name && next.isRunning() && name !== "idle") {
+        next.reset().play();
+        return;
+      }
+      if (name === "idle") {
+        next.reset().play();
+        next.setEffectiveWeight(1);
+        if (cur && cur !== next) cur.fadeOut(fade);
+        this.current = "idle";
+        return;
+      }
+      next.reset();
+      next.setEffectiveWeight(1);
+      next.fadeIn(fade * 0.5);
+      next.play();
+      if (cur && cur !== next) cur.crossFadeTo(next, fade, false);
+      this.current = name;
+      const dur = (next.getClip()?.duration || 0.6);
+      clearTimeout(this._back);
+      this._back = setTimeout(() => {
+        if (this.current === name && name !== "death" && name !== "victory") this.play("idle", 0.2);
+      }, Math.max(200, dur * 1000 * 0.92));
+    },
+    update(dt) { try { mixer.update(dt); } catch {} },
+  };
+  mixer.addEventListener("finished", (e) => {
+    const nm = Object.keys(actions).find((k) => actions[k] === e.action);
+    if (nm && nm !== "idle" && nm !== "death" && nm !== "victory") ctl.play("idle", 0.18);
+  });
+  return ctl;
+}
+
+function playHero(team, anim, fade) {
+  const h = _w.heroes[team];
+  const body = h?.userData?.body || h;
+  body?.userData?.anim?.play(anim, fade);
 }
 
 function tintByName(root, rules) {
@@ -252,38 +334,57 @@ function addHayriDress(root) {
   const neck = findBone(root, "neck");
   const parent = head || neck || root;
   const acc = new THREE.Group();
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.3, metalness: 0.7 });
-  const lensMat = new THREE.MeshPhysicalMaterial({ color: 0x9ec4e8, transparent: true, opacity: 0.32, roughness: 0.05, metalness: 0.12 });
-  for (const sx of [-0.085, 0.085]) {
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.014, 8, 22), glassMat);
+  // chunky rectangular glasses (not round)
+  const frame = new THREE.MeshStandardMaterial({ color: 0x1a1c20, roughness: 0.28, metalness: 0.72 });
+  const lensMat = new THREE.MeshPhysicalMaterial({ color: 0x87a8c8, transparent: true, opacity: 0.28, roughness: 0.06, metalness: 0.15, transmission: 0.35, thickness: 0.02 });
+  for (const sx of [-0.09, 0.09]) {
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.11, 0.028), frame);
     rim.position.set(sx, 0.08, 0.20); acc.add(rim);
-    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.066, 16), lensMat);
-    lens.position.set(sx, 0.08, 0.20); acc.add(lens);
+    const hole = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.075, 0.01), lensMat);
+    hole.position.set(sx, 0.08, 0.216); acc.add(hole);
   }
-  const bridge = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.05, 6), glassMat);
-  bridge.rotation.z = Math.PI / 2; bridge.position.set(0, 0.08, 0.20); acc.add(bridge);
+  const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.022, 0.02), frame);
+  bridge.position.set(0, 0.09, 0.20); acc.add(bridge);
   for (const sx of [-1, 1]) {
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.012, 0.012), glassMat);
-    arm.position.set(sx * 0.155, 0.08, 0.11); arm.rotation.y = -sx * 0.5; acc.add(arm);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.018, 0.018), frame);
+    arm.position.set(sx * 0.18, 0.085, 0.12); arm.rotation.y = -sx * 0.45; acc.add(arm);
   }
-  const scarSh = new THREE.Shape();
-  scarSh.moveTo(0, 0.1); scarSh.lineTo(0.028, 0.035); scarSh.lineTo(-0.02, 0.01); scarSh.lineTo(0.03, -0.04); scarSh.lineTo(0.006, -0.1);
-  scarSh.lineTo(-0.016, -0.025); scarSh.lineTo(0.02, 0.0); scarSh.lineTo(-0.012, 0.045); scarSh.closePath();
-  const scar = new THREE.Mesh(new THREE.ShapeGeometry(scarSh), new THREE.MeshBasicMaterial({ color: 0xffe066 }));
-  scar.scale.set(0.7, 0.7, 1);
-  scar.position.set(-0.07, 0.16, 0.195); acc.add(scar);
   acc.position.set(0.02, 0.1, 0.02);
   parent.add(acc);
 
-  const scarfMat = matStd({ color: 0x8b1a1a, roughness: 0.55, metalness: 0.05 });
+  // red-white striped scarf (not red-gold)
+  const scarfTex = document.createElement("canvas");
+  scarfTex.width = 64; scarfTex.height = 16;
+  const sctx = scarfTex.getContext("2d");
+  for (let i = 0; i < 8; i++) {
+    sctx.fillStyle = i % 2 ? "#f2ece4" : "#b41e24";
+    sctx.fillRect(i * 8, 0, 8, 16);
+  }
+  const sMap = new THREE.CanvasTexture(scarfTex);
+  sMap.wrapS = sMap.wrapT = THREE.RepeatWrapping;
+  sMap.repeat.set(3, 1);
+  sMap.colorSpace = THREE.SRGBColorSpace;
+  const scarfMat = matStd({ map: sMap, roughness: 0.62, metalness: 0.04 });
   const scarfHost = neck || parent;
   const scarfM = addShadow(new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.07, 8, 16, Math.PI * 1.6), scarfMat));
   scarfM.rotation.x = Math.PI / 2; scarfM.position.set(0.02, 0.02, 0.04);
   scarfHost.add(scarfM);
-  const tail = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.55, 0.05), scarfMat));
+  const tail = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.58, 0.05), scarfMat));
   tail.position.set(0.18, -0.28, 0.12); tail.rotation.z = -0.35;
   scarfHost.add(tail);
   root.userData.scarfTail = tail;
+  // teal robe trim on a short cape (distinct from gold house trim)
+  const robe = matStd({ color: 0x15222a, roughness: 0.7, metalness: 0.05 });
+  const trim = matStd({ color: 0x1f6b66, roughness: 0.5, metalness: 0.08 });
+  const cape = addShadow(new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.15, 10, 1, true), robe));
+  cape.position.set(0, 0.85, -0.12); cape.rotation.x = 0.18;
+  root.add(cape);
+  const collar = addShadow(new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.045, 8, 16), trim));
+  collar.rotation.x = Math.PI / 2;
+  const torso = findBone(root, "torso") || findBone(root, "neck") || root;
+  if (torso.isBone) { collar.position.set(0, 0.38, 0.02); torso.add(collar); }
+  else { collar.position.set(0, 1.5, 0); root.add(collar); }
+  root.userData.cape = cape;
 }
 
 function addVoldisDress(root) {
@@ -320,11 +421,81 @@ function addVoldisDress(root) {
   }
 }
 
+function addHayriUserDress(root) {
+  // Model already has the parody robe / red-white trim. Hide stock round glasses
+  // and add chunky rectangular frames so the face is clearly not a film likeness.
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    if (mats.some((m) => /glass/i.test(String(m?.name || o.name || "")))) o.visible = false;
+    for (const mat of mats) {
+      if (!mat) continue;
+      mat.envMapIntensity = 0.28;
+      if (mat.metalness != null) mat.metalness = Math.min(Number(mat.metalness) || 0, 0.12);
+    }
+  });
+  const head = findBone(root, "head") || findBone(root, "neck") || root;
+  const acc = new THREE.Group();
+  const frame = new THREE.MeshStandardMaterial({ color: 0x1a1c20, roughness: 0.28, metalness: 0.72 });
+  const lensMat = new THREE.MeshPhysicalMaterial({ color: 0x87a8c8, transparent: true, opacity: 0.28, roughness: 0.06, metalness: 0.15, transmission: 0.35, thickness: 0.02 });
+  for (const sx of [-0.09, 0.09]) {
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.11, 0.028), frame);
+    rim.position.set(sx, 0.08, 0.20); acc.add(rim);
+    const hole = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.075, 0.01), lensMat);
+    hole.position.set(sx, 0.08, 0.216); acc.add(hole);
+  }
+  const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.022, 0.02), frame);
+  bridge.position.set(0, 0.09, 0.20); acc.add(bridge);
+  for (const sx of [-1, 1]) {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.018, 0.018), frame);
+    arm.position.set(sx * 0.18, 0.085, 0.12); arm.rotation.y = -sx * 0.45; acc.add(arm);
+  }
+  acc.position.set(0.02, 0.08, 0.02);
+  head.add(acc);
+}
+
+function buildHayriFromUser() {
+  const gltf = _w.hayriLib;
+  if (!gltf) return null;
+  let arm = null;
+  gltf.scene.traverse((o) => {
+    if (arm) return;
+    const n = String(o.name || "");
+    if (/armature/i.test(n)) arm = o;
+  });
+  if (!arm) arm = gltf.scene;
+  const body = SkeletonUtils.clone(arm);
+  body.traverse((o) => {
+    if (!o.isMesh) return;
+    addShadow(o, true, true);
+    if (o.material) {
+      o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone();
+    }
+  });
+  addHayriUserDress(body);
+  body.userData.anim = makeAnimator(body, "Casual_Male", gltf.animations);
+  if (!body.userData.anim?.actions?.idle) {
+    console.warn("[hayri] user hero loaded but clips missing, falling back");
+    return null;
+  }
+  const fist = pickForwardFist(body);
+  const wand = attachWand(fist, 0xff3a2a);
+  const g = new THREE.Group();
+  g.add(body);
+  g.scale.setScalar(1.14);
+  g.userData.body = body;
+  g.userData.anim = body.userData.anim;
+  g.userData.fromUserMesh = true;
+  _w.wands.hayri = wand;
+  return g;
+}
+
 function buildHayriFromLib() {
+
   const body = cloneChar("Casual_Male");
   if (!body) return null;
   tintByName(body, [
-    ["hair", 0x161210],
+    ["hair", 0x7a3a1c],
     ["shirt", 0x2a1c14],
     ["pants", 0x1e2228],
     ["belt", 0x3a2a1c],
@@ -341,14 +512,17 @@ function buildHayriFromLib() {
       }
     }
   });
-  applyCastPose(body, "Casual_Male", 0.2);
   addHayriDress(body);
+  body.userData.anim = makeAnimator(body, "Casual_Male");
   const fist = pickForwardFist(body);
   const wand = attachWand(fist, 0xff3a2a);
   const g = new THREE.Group();
   g.add(body);
   g.scale.setScalar(1.14);
   g.userData.scarfTail = body.userData.scarfTail;
+  g.userData.cape = body.userData.cape;
+  g.userData.body = body;
+  g.userData.anim = body.userData.anim;
   _w.wands.hayri = wand;
   return g;
 }
@@ -366,14 +540,16 @@ function buildVoldisFromLib() {
     ["skin", 0xd8d1c2],
     ["hair", "hide"],
   ]);
-  applyCastPose(body, "Worker_Male", 0.2);
   addVoldisDress(body);
+  body.userData.anim = makeAnimator(body, "Worker_Male");
   const fist = pickForwardFist(body);
   const wand = attachWand(fist, 0x2aff66);
   const g = new THREE.Group();
   g.add(body);
   g.scale.setScalar(1.2);
   g.userData.robePanels = body.userData.robePanels;
+  g.userData.body = body;
+  g.userData.anim = body.userData.anim;
   _w.wands.voldis = wand;
   return g;
 }
@@ -381,7 +557,7 @@ function buildVoldisFromLib() {
 function buildHayriProc() {
   const g = new THREE.Group();
   const skin = matStd({ color: 0xe8c4a0, roughness: 0.62, metalness: 0.02 });
-  const hair = matStd({ color: 0x161210, roughness: 0.85, metalness: 0 });
+  const hair = matStd({ color: 0x7a3a1c, roughness: 0.85, metalness: 0 });
   const coat = matStd({ color: 0x2a1c14, roughness: 0.7, metalness: 0.04 });
   const pants = matStd({ color: 0x2c3036, roughness: 0.75 });
   const scarf = matStd({ color: 0x8b1a1a, roughness: 0.55, metalness: 0.05 });
@@ -405,35 +581,41 @@ function buildHayriProc() {
     h.position.set(x, 1.62 + y, z); g.add(h);
   }
 
-  // lightning scar (forehead) — larger so it reads on a phone
-  const scarSh = new THREE.Shape();
-  scarSh.moveTo(0, 0.11); scarSh.lineTo(0.028, 0.04); scarSh.lineTo(-0.02, 0.015); scarSh.lineTo(0.03, -0.04); scarSh.lineTo(0.006, -0.11);
-  scarSh.lineTo(-0.016, -0.03); scarSh.lineTo(0.02, 0.0); scarSh.lineTo(-0.012, 0.05); scarSh.closePath();
-  const scar = new THREE.Mesh(new THREE.ShapeGeometry(scarSh), new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 1 }));
-  scar.scale.set(0.85, 0.85, 1);
-  scar.position.set(-0.08, 1.72, 0.195); g.add(scar);
-
-  // round glasses — thicker rims
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.3, metalness: 0.7 });
-  const lensMat = new THREE.MeshPhysicalMaterial({ color: 0x9ec4e8, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.12 });
-  for (const sx of [-0.085, 0.085]) {
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.013, 8, 22), glassMat);
-    rim.position.set(sx, 1.64, 0.2); g.add(rim);
-    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.062, 16), lensMat);
-    lens.position.set(sx, 1.64, 0.2); g.add(lens);
+  // no forehead scar — parody look
+  // chunky rectangular glasses
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x1a1c20, roughness: 0.28, metalness: 0.72 });
+  const lensMat = new THREE.MeshPhysicalMaterial({ color: 0x87a8c8, transparent: true, opacity: 0.28, roughness: 0.06, metalness: 0.15, transmission: 0.35, thickness: 0.02 });
+  for (const sx of [-0.09, 0.09]) {
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.1, 0.028), glassMat);
+    rim.position.set(sx, 1.65, 0.2); g.add(rim);
+    const lens = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 0.01), lensMat);
+    lens.position.set(sx, 1.65, 0.216); g.add(lens);
   }
-  const bridge = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.05, 6), glassMat);
-  bridge.rotation.z = Math.PI / 2; bridge.position.set(0, 1.64, 0.2); g.add(bridge);
+  const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.022, 0.02), glassMat);
+  bridge.position.set(0, 1.66, 0.2); g.add(bridge);
   for (const sx of [-1, 1]) {
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.012, 0.012), glassMat);
-    arm.position.set(sx * 0.155, 1.64, 0.14); arm.rotation.y = -sx * 0.5; g.add(arm);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.018, 0.018), glassMat);
+    arm.position.set(sx * 0.18, 1.65, 0.14); arm.rotation.y = -sx * 0.45; g.add(arm);
   }
 
-  const scarfM = addShadow(new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.065, 8, 16, Math.PI * 1.5), scarf));
+  const scarfCvs = document.createElement("canvas");
+  scarfCvs.width = 64; scarfCvs.height = 16;
+  const sctx = scarfCvs.getContext("2d");
+  for (let i = 0; i < 8; i++) { sctx.fillStyle = i % 2 ? "#f2ece4" : "#b41e24"; sctx.fillRect(i * 8, 0, 8, 16); }
+  const sMap = new THREE.CanvasTexture(scarfCvs);
+  sMap.wrapS = sMap.wrapT = THREE.RepeatWrapping; sMap.repeat.set(3, 1);
+  sMap.colorSpace = THREE.SRGBColorSpace;
+  const scarfMat = matStd({ map: sMap, roughness: 0.62, metalness: 0.04 });
+  const scarfM = addShadow(new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.065, 8, 16, Math.PI * 1.5), scarfMat));
   scarfM.rotation.x = Math.PI / 2; scarfM.position.set(0, 1.42, 0.04); g.add(scarfM);
-  const tail = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.55, 0.05), scarf));
+  const tail = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.55, 0.05), scarfMat));
   tail.position.set(0.2, 1.12, 0.12); tail.rotation.z = -0.35; g.add(tail);
   g.userData.scarfTail = tail;
+  const cape = addShadow(new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.95, 10, 1, true), matStd({ color: 0x15222a, roughness: 0.7 })));
+  cape.position.set(0, 1.05, -0.12); cape.rotation.x = 0.18; g.add(cape);
+  g.userData.cape = cape;
+  const collar = addShadow(new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.04, 8, 16), matStd({ color: 0x1f6b66, roughness: 0.5 })));
+  collar.rotation.x = Math.PI / 2; collar.position.set(0, 1.38, 0); g.add(collar);
 
   // casting pose: forward arm thrusts the wand toward the opponent
   const armL = makeLimb(coat, 0.07, 0.38, 0.07);
@@ -520,6 +702,10 @@ function buildVoldisProc() {
 
 function buildHayri() {
   try {
+    const g = buildHayriFromUser();
+    if (g) return g;
+  } catch (e) { console.warn("[hayri] user hero failed, falling back", e); }
+  try {
     const g = buildHayriFromLib();
     if (g) return g;
   } catch (e) { console.warn("[hayri] Casual_Male hero failed", e); }
@@ -551,7 +737,7 @@ function makeWand(tipColor) {
 function buildSupporterTemplate(team) {
   const g = new THREE.Group();
   const robeCol = team === HAYRI ? 0x6a1818 : 0x16331c;
-  const trim = team === HAYRI ? 0xc9a227 : 0x3d7a4a;
+  const trim = team === HAYRI ? 0xd8d2c8 : 0x3d7a4a;
   const skin = matStd({ color: team === HAYRI ? 0xe2b896 : 0xd0c4b0, roughness: 0.7 });
   const robe = matStd({ color: robeCol, roughness: 0.68 });
   const cone = addShadow(new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.85, 8), robe), true, false);
@@ -816,7 +1002,7 @@ function buildAtmosphere() {
   const smokeTex = softTex("186,190,196");
   const emberMat = new THREE.MeshBasicMaterial({ color: 0xff8a3a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
   const smokes = [];
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 14; i++) {
     const spr = new THREE.Sprite(new THREE.SpriteMaterial({
       map: smokeTex, color: 0xc4c8cc, transparent: true, opacity: 0.18,
       depthWrite: false, blending: THREE.NormalBlending,
@@ -840,9 +1026,11 @@ function buildAtmosphere() {
 }
 
 function buildBeams() {
+  const ltex = makeLightningTex();
   const mk = (color) => {
     const g = new THREE.Group();
-    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const mat = new THREE.MeshBasicMaterial({ color, map: ltex.clone(), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    if (mat.map) { mat.map.wrapS = mat.map.wrapT = THREE.RepeatWrapping; mat.map.repeat.set(1, 3); }
     const mid = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 1, 14, 1, true), mat);
     const core = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
     const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 1, 14, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
@@ -863,23 +1051,33 @@ function buildBeams() {
   _w.clashOrb = orb;
   _w.clashHalo = halo;
 
-  const light = new THREE.PointLight(0xfff0c0, 6.2, 24, 1.5);
+  const light = new THREE.PointLight(0xfff0c0, 3.2, 7, 2);
   light.position.set(0, 2.0, 0);
   _w.scene.add(light);
   _w.clashLight = light;
 
   const gGlow = new THREE.Mesh(
-    new THREE.CircleGeometry(1.7, 24),
-    new THREE.MeshBasicMaterial({ map: haloTex, color: 0xffe0a0, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+    new THREE.CircleGeometry(0.7, 20),
+    new THREE.MeshBasicMaterial({ map: haloTex, color: 0xffe0a0, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
   );
-  gGlow.rotation.x = -Math.PI / 2; gGlow.position.y = 0.04;
+  gGlow.rotation.x = -Math.PI / 2; gGlow.position.y = 0.035;
   _w.scene.add(gGlow);
   _w.groundGlow = gGlow;
+  const mkPuddle = (color) => {
+    const m = new THREE.Mesh(
+      new THREE.CircleGeometry(0.55, 18),
+      new THREE.MeshBasicMaterial({ map: haloTex, color, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+    );
+    m.rotation.x = -Math.PI / 2; m.position.y = 0.03;
+    _w.scene.add(m);
+    return m;
+  };
+  _w.heroGlow = { hayri: mkPuddle(0xff5533), voldis: mkPuddle(0x44ff77) };
 
-  const spark = instanced(new THREE.SphereGeometry(0.055, 6, 6), new THREE.MeshBasicMaterial({ color: 0xfff2c0, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }), 260, "sparks");
+  const spark = instanced(new THREE.SphereGeometry(0.055, 6, 6), new THREE.MeshBasicMaterial({ color: 0xfff2c0, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }), 360, "sparks");
   spark.castShadow = false; spark.receiveShadow = false;
   _w.sparks = spark;
-  _w.sparkData = Array.from({ length: 260 }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s: 0.05 }));
+  _w.sparkData = Array.from({ length: 360 }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s: 0.05 }));
 }
 
 function wandTipWorld(which) {
@@ -912,6 +1110,219 @@ function emitSpark(x, y, z, vigor = 1) {
     }
   }
 }
+
+function makeLightningTex() {
+  const c = document.createElement("canvas");
+  c.width = 256; c.height = 64;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#120808"; ctx.fillRect(0, 0, 256, 64);
+  for (let i = 0; i < 6; i++) {
+    ctx.strokeStyle = i % 2 ? "rgba(255,230,180,0.95)" : "rgba(180,255,210,0.8)";
+    ctx.lineWidth = 1.2 + (i % 3);
+    ctx.beginPath();
+    let y = 32 + (Math.random() * 10 - 5);
+    ctx.moveTo(0, y);
+    for (let x = 8; x <= 256; x += 8) {
+      y += (Math.random() - 0.5) * 22;
+      y = Math.max(4, Math.min(60, y));
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function ensureBattleFx() {
+  if (_w.scorch) return;
+  const burn = document.createElement("canvas");
+  burn.width = burn.height = 64;
+  const bctx = burn.getContext("2d");
+  const bg = bctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  bg.addColorStop(0, "rgba(28,16,10,0.7)");
+  bg.addColorStop(0.45, "rgba(18,10,8,0.45)");
+  bg.addColorStop(1, "rgba(0,0,0,0)");
+  bctx.fillStyle = bg; bctx.fillRect(0, 0, 64, 64);
+  const burnTex = new THREE.CanvasTexture(burn);
+  const scorchMat = new THREE.MeshBasicMaterial({ map: burnTex, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide });
+  _w.scorch = instanced(new THREE.CircleGeometry(0.16, 12), scorchMat, 28, "scorch");
+  _w.scorch.castShadow = false;
+  _w.scorch.receiveShadow = false;
+  _w.scorch.renderOrder = 1;
+  _w.scorchData = [];
+  const dustMat = new THREE.MeshBasicMaterial({ color: 0xc8b090, transparent: true, opacity: 0.28, depthWrite: false });
+  _w.dust = instanced(new THREE.SphereGeometry(0.08, 5, 5), dustMat, 80, "dust");
+  _w.dust.castShadow = false;
+  _w.dustData = Array.from({ length: 80 }, () => ({ life: 0, x: 0, y: 0, z: 0, s: 0.1, vy: 0.2 }));
+  const debMat = matStd({ color: 0x4a453e, roughness: 0.9, metalness: 0.05 });
+  _w.levi = instanced(new THREE.DodecahedronGeometry(0.07, 0), debMat, 36, "levi");
+  _w.leviData = Array.from({ length: 36 }, (_, i) => ({
+    a: rand(0, Math.PI * 2), r: rand(0.4, 1.8), y: rand(0.15, 1.4), s: rand(0.06, 0.16), sp: rand(0.6, 1.6),
+  }));
+  if (!_w.floats) _w.floats = [];
+  // team beam lights already exist; extra ground fill lights
+  if (!_w.beamLightH) {
+    _w.beamLightH = new THREE.PointLight(0xff5533, 1.4, 4.2, 2);
+    _w.beamLightV = new THREE.PointLight(0x44ff77, 1.4, 4.2, 2);
+    _w.scene.add(_w.beamLightH, _w.beamLightV);
+  }
+  if (!_w.shieldMesh) {
+    const sm = new THREE.MeshStandardMaterial({ color: 0x88ddff, transparent: true, opacity: 0.22, roughness: 0.2, metalness: 0.3, side: THREE.DoubleSide, depthWrite: false });
+    _w.shieldMesh = { hayri: new THREE.Mesh(new THREE.SphereGeometry(1.05, 18, 12), sm.clone()), voldis: new THREE.Mesh(new THREE.SphereGeometry(1.05, 18, 12), sm.clone()) };
+    _w.shieldMesh.voldis.material.color.set(0x66ff99);
+    for (const k of [HAYRI, VOLDIS]) { _w.shieldMesh[k].visible = false; _w.scene.add(_w.shieldMesh[k]); }
+  }
+  if (!_w.blindSmoke) {
+    _w.blindSmoke = { hayri: [], voldis: [] };
+    const mat = new THREE.MeshBasicMaterial({ color: 0x0a0a0c, transparent: true, opacity: 0.55, depthWrite: false });
+    for (const k of [HAYRI, VOLDIS]) {
+      for (let i = 0; i < 5; i++) {
+        const s = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), mat.clone());
+        s.visible = false;
+        _w.scene.add(s);
+        _w.blindSmoke[k].push(s);
+      }
+    }
+  }
+}
+
+function addScorch(x, z) {
+  if (!_w.scorchData) return;
+  if (_w.scorchData.length >= 28) _w.scorchData.shift();
+  _w.scorchData.push({ x, z, s: rand(0.7, 1.25), a: rand(0, Math.PI) });
+}
+
+const FLOAT_FONT = '700 42px "Noto Sans","Source Sans Pro","DejaVu Sans","Liberation Sans",sans-serif';
+
+function spawnFloat(text, x, y, z, color = "#ffe27a", life = 1.15) {
+  const c = document.createElement("canvas");
+  c.width = 512; c.height = 128;
+  const ctx = c.getContext("2d");
+  ctx.clearRect(0, 0, 512, 128);
+  ctx.font = FLOAT_FONT;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.lineJoin = "round"; ctx.miterLimit = 2;
+  ctx.lineWidth = 10; ctx.strokeStyle = "rgba(0,0,0,0.8)";
+  ctx.strokeText(text, 256, 64);
+  ctx.fillStyle = color;
+  ctx.fillText(text, 256, 64);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  const tw = Math.max(80, ctx.measureText(text).width);
+  const worldW = Math.min(2.15, 0.85 + tw / 280);
+  spr.scale.set(worldW, worldW * 0.25, 1);
+  spr.position.set(x, y, z);
+  spr.renderOrder = 20;
+  _w.scene.add(spr);
+  if (!_w.floats) _w.floats = [];
+  _w.floats.push({ mesh: spr, t: 0, life });
+  if (_w.floats.length > 16) {
+    const old = _w.floats.shift();
+    _w.scene.remove(old.mesh);
+    old.mesh.material.map?.dispose();
+    old.mesh.material.dispose();
+  }
+}
+
+function markCombo(team, amount) {
+  _st.combo = _st.combo || { hayri: { n: 0, t: 0 }, voldis: { n: 0, t: 0 } };
+  const c = _st.combo[team];
+  if (_st.t - c.t < 1.6) c.n += 1; else c.n = 1;
+  c.t = _st.t;
+  const hx = (team === HAYRI ? -1 : 1) * (HERO_X - 0.2);
+  const hy = 2.55, hz = 0.35;
+  const label = amount >= 0.2 ? `+${Math.round(amount * 100)} İTİŞ` : (amount > 0 ? "+İTİŞ" : "");
+  if (label) spawnFloat(label, hx, hy, hz, team === HAYRI ? "#ffb8a0" : "#b6ffc8", 1.05);
+  if (c.n >= 3) spawnFloat("KOMBO x" + c.n, hx, hy + 0.32, hz, "#ffe27a", 1.15);
+}
+
+function spawnGiftProp(kind, team) {
+  const g = new THREE.Group();
+  const side = team === HAYRI ? -1 : 1;
+  const col = team === HAYRI ? 0xff5533 : 0x44ff88;
+  let mesh;
+  if (kind === "rose") {
+    mesh = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), new THREE.MeshStandardMaterial({ color: 0xcc2244, emissive: 0x880016, emissiveIntensity: 0.5 }));
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.28, 5), new THREE.MeshStandardMaterial({ color: 0x1e6b2a }));
+    stem.position.y = -0.2; g.add(stem);
+  } else if (kind === "heart") {
+    mesh = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), new THREE.MeshStandardMaterial({ color: 0xff6699, emissive: 0xff2266, emissiveIntensity: 0.6 }));
+  } else {
+    mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.16), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.7 }));
+  }
+  g.add(mesh);
+  g.position.set(side * (HERO_X + 1.4), 2.8, 0.6);
+  _w.scene.add(g);
+  _w.fx.push({ kind: "giftProp", mesh: g, t: 0, life: 0.7, team });
+}
+
+function spawnJoinPop(team, slot) {
+  const p = slotPose(team, slot || 0);
+  for (let i = 0; i < 10; i++) emitSpark(p.x, 0.8, p.z, 0.9);
+  spawnFloat("KATILDI", p.x, 1.55, p.z, "#fff3b0", 0.95);
+}
+
+function startBattleMusic() {
+  const rec = sfxReady();
+  if (!rec || _st.musicOn) return;
+  const { ctx, master } = rec;
+  try {
+    const g = ctx.createGain();
+    g.gain.value = 0.035;
+    g.connect(master);
+    const notes = [110, 130.8, 146.8, 164.8];
+    const oscs = [];
+    notes.forEach((f, i) => {
+      const o = ctx.createOscillator();
+      o.type = i % 2 ? "triangle" : "sawtooth";
+      o.frequency.value = f;
+      const og = ctx.createGain();
+      og.gain.value = 0.2;
+      const ftr = ctx.createBiquadFilter();
+      ftr.type = "lowpass"; ftr.frequency.value = 420;
+      o.connect(ftr); ftr.connect(og); og.connect(g);
+      o.start();
+      oscs.push({ o, og, ftr, base: f });
+    });
+    // slow pulse
+    const lfo = ctx.createOscillator();
+    const lg = ctx.createGain();
+    lfo.frequency.value = 1.5;
+    lg.gain.value = 0.012;
+    lfo.connect(lg); lg.connect(g.gain);
+    lfo.start();
+    _st.musicOn = true;
+    _w.music = { g, oscs, lfo };
+  } catch {}
+}
+
+function startCrackleLoop() {
+  const rec = sfxReady();
+  if (!rec || _st.crackleOn) return;
+  const { ctx, master } = rec;
+  try {
+    const dur = 1.5;
+    const n = (ctx.sampleRate * dur) | 0;
+    const buf = ctx.createBuffer(1, n, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (0.4 + 0.6 * Math.random());
+    const src = ctx.createBufferSource();
+    src.buffer = buf; src.loop = true;
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass"; bp.frequency.value = 1800; bp.Q.value = 0.8;
+    const g = ctx.createGain(); g.gain.value = 0.045;
+    src.connect(bp); bp.connect(g); g.connect(master);
+    src.start();
+    _st.crackleOn = true;
+    _w.crackle = { src, g, bp };
+  } catch {}
+}
+
 
 /* -------------------- lighting / camera -------------------- */
 function setupLights() {
@@ -960,19 +1371,6 @@ function setupCamera() {
   cam.position.copy(_w.camBase);
   cam.lookAt(_w.camTarget);
   _w.camera = cam;
-}
-
-function updateCamera(dt) {
-  const cam = _w.camera;
-  const q = _hooks.getQuality();
-  const breathe = Math.sin(_st.t * 0.35) * 0.05;
-  const clashPull = _st.clash * 0.05;
-  const shake = _st.shake;
-  const sx = shake ? (Math.random() - 0.5) * shake * 0.6 : 0;
-  const sy = shake ? (Math.random() - 0.5) * shake * 0.5 : 0;
-  cam.position.set(_w.camBase.x + clashPull * 0.15 + sx, _w.camBase.y + breathe + sy, _w.camBase.z);
-  cam.lookAt(_w.camTarget.x + clashPull * 0.25, _w.camTarget.y, _w.camTarget.z);
-  _st.shake = Math.max(0, _st.shake - dt * 2.4);
 }
 
 function setupBloom() {
@@ -1163,7 +1561,7 @@ function spawnCreature(team) {
   const from = team === HAYRI ? -8 : 8;
   g.position.set(from, isDragon ? 3.2 : 0.4, rand(-2, 2));
   _w.scene.add(g);
-  _w.fx.push({ kind: "creature", team, mesh: g, t: 0, life: 2.2, isDragon });
+  _w.fx.push({ kind: "creature", team, mesh: g, t: 0, life: 3.8, isDragon });
   sfxPlay("crackle");
 }
 
@@ -1181,24 +1579,32 @@ function spawnLightSpirit(team) {
   const from = team === HAYRI ? -7 : 7;
   g.position.set(from, 1.1, 0);
   _w.scene.add(g);
-  _w.fx.push({ kind: "lightSpirit", team, mesh: g, t: 0, life: 1.8 });
+  _w.fx.push({ kind: "lightSpirit", team, mesh: g, t: 0, life: 3.1 });
   sfxPlay("sparkle");
 }
 
 function spawnMeteors(team) {
   const enemyX = team === HAYRI ? 6 : -6;
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 14; i++) {
     const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18, 0), new THREE.MeshStandardMaterial({ color: 0xffaa33, emissive: 0xff6600, emissiveIntensity: 1.2, roughness: 0.5 }));
     m.position.set(enemyX + rand(-2.5, 2.5), 8 + rand(0, 3), rand(-3, 3));
     _w.scene.add(m);
-    _w.fx.push({ kind: "meteor", team, mesh: m, t: 0, life: 1.4 + i * 0.08, vx: rand(-1, 1), vz: rand(-1, 1) });
+    _w.fx.push({ kind: "meteor", team, mesh: m, t: 0, life: 2.4 + i * 0.1, vx: rand(-1, 1), vz: rand(-1, 1) });
   }
   sfxPlay("crackle");
 }
 
 function spawnWave(team) {
+  const dir = team === HAYRI ? 1 : -1;
+  const col = team === HAYRI ? 0xff5533 : 0x44ff88;
+  const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.85, 28), mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(dir * 0.6, 0.12, 0);
+  _w.scene.add(mesh);
+  _w.fx.push({ kind: "wave", team, mesh, t: 0, life: 1.15 });
   const x = team === HAYRI ? -1.4 : 1.4;
-  for (let i = 0; i < 18; i++) emitSpark(x + rand(-0.4, 0.4), 0.4 + rand(0, 1.2), rand(-0.6, 0.6), 1.6);
+  for (let i = 0; i < 22; i++) emitSpark(x + rand(-0.5, 0.5), 0.4 + rand(0, 1.6), rand(-0.8, 0.8), 1.8);
 }
 
 function updateFx(dt) {
@@ -1223,9 +1629,18 @@ function updateFx(dt) {
       f.mesh.rotation.x += dt * 4;
       if (f.mesh.position.y < 0.2) { f.mesh.position.y = 0.2; emitSpark(f.mesh.position.x, 0.3, f.mesh.position.z, 1.4); }
     } else if (f.kind === "wave") {
-      const s = 1 + f.t * 7;
+      const s = 1 + f.t * 2.4;
       f.mesh.scale.set(s, s, 1);
-      f.mesh.material.opacity = Math.max(0, 0.7 - f.t * 1.4);
+      if (f.mesh.material) f.mesh.material.opacity = Math.max(0, 0.7 - f.t * 0.65);
+      f.mesh.position.x += (f.team === HAYRI ? 1 : -1) * dt * 2.4;
+    } else if (f.kind === "giftProp") {
+      const tip = wandTipWorld(f.team);
+      const u = Math.min(1, f.t / Math.max(0.15, f.life));
+      f.mesh.position.x += (tip.x - f.mesh.position.x) * (0.2 + u * 0.35);
+      f.mesh.position.y += (tip.y - f.mesh.position.y) * (0.2 + u * 0.35) + Math.sin(u * Math.PI) * dt * 1.2;
+      f.mesh.position.z += (tip.z - f.mesh.position.z) * (0.2 + u * 0.35);
+      f.mesh.rotation.y += dt * 8;
+      if (u > 0.8) emitSpark(tip.x, tip.y, tip.z, 1.15);
     }
     if (f.t < f.life) keep.push(f);
     else { _w.scene.remove(f.mesh); f.mesh.traverse?.((o) => { if (o.geometry) o.geometry.dispose?.(); }); }
@@ -1694,9 +2109,11 @@ function isAttackCmd(text) {
 function joinTeam(user, team, bubble) {
   const name = normUser(user);
   let s = _st.supporters.find((x) => x.name.toLowerCase() === name.toLowerCase());
+  let isNew = false;
   if (!s) {
-    s = { name, team, slot: 0, power: 0, lastAtk: 0, castT: 0, sprite: null };
+    s = { name, team, slot: _st.supporters.filter((x) => x.team === team).length, power: 0, lastAtk: 0, castT: 0, sprite: null };
     _st.supporters.push(s);
+    isNew = true;
   } else if (s.team !== team) {
     s.team = team;
     if (s.sprite) refreshNameSprite(s.sprite, s.name, team);
@@ -1706,6 +2123,7 @@ function joinTeam(user, team, bubble) {
   showBanner((team === HAYRI ? "🔴 " : "🟢 ") + `@${name} ${team === HAYRI ? "Hayri" : "Voldiş"} takımına katıldı`);
   pushFeed(`<b>@${name}</b> ${team === HAYRI ? "Hayri" : "Voldiş"} tarafında`);
   sfxPlay("cheer");
+  if (isNew) { try { spawnJoinPop(team, s.slot); } catch {} }
   return s;
 }
 
@@ -1738,6 +2156,11 @@ function applyGift(user, resolved) {
   s.power += d;
   s.castT = 0.6;
   playGiftSpell(kind);
+  playHero(team, "punch", 0.08);
+  playHero(team === HAYRI ? VOLDIS : HAYRI, "hit", 0.1);
+  try { spawnGiftProp(kind, team); } catch {}
+  const comboAmt = kind === "chaos" ? 1 : kind === "attack-boss" ? 0.72 : kind === "swan-mess" ? 0.52 : kind === "attack-cart" ? 0.36 : kind === "corgi" || kind === "rescue" ? 0.32 : kind === "attack-mop" || kind === "broom" ? 0.22 : d >= 15 ? 0.1 : 0.05;
+  try { markCombo(team, comboAmt); } catch {}
 
   if (kind === "heal") {
     _st.shieldT[team] = Math.max(_st.shieldT[team], 6);
@@ -1823,6 +2246,8 @@ function triggerKo(team, mvpName) {
   _st.slow = 0.28;
   _st.shake = 0.7;
   _st.flash = 1;
+  playHero(team, "victory", 0.15);
+  playHero(team === HAYRI ? VOLDIS : HAYRI, "death", 0.12);
   sfxPlay("boom");
   sfxPlay("cheer");
   const title = team === HAYRI ? "HAYRİ KAZANDI!" : "VOLDİŞ KAZANDI!";
@@ -1853,6 +2278,8 @@ function nextRound() {
   _st.slow = 1;
   _st.shieldT.hayri = _st.shieldT.voldis = 0;
   _st.blindT.hayri = _st.blindT.voldis = 0;
+  playHero(HAYRI, "idle", 0.2);
+  playHero(VOLDIS, "idle", 0.2);
   showBanner(`Raunt ${_st.roundN} başladı`);
 }
 
@@ -1892,7 +2319,7 @@ function formatTime(s) {
 
 function updateHud(dt) {
   _st.guideT += dt;
-  if (_st.guideT > 5) { _st.guideT = 0; _st.guideI = (_st.guideI + 1) % GUIDE.length; }
+  if (_st.guideT > 4) { _st.guideT = 0; _st.guideI = (_st.guideI + 1) % GUIDE.length; }
   const body = document.getElementById("hpGuideBody");
   if (body) body.innerHTML = GUIDE[_st.guideI];
 
@@ -1950,62 +2377,111 @@ function updateHud(dt) {
 /* -------------------- update / render -------------------- */
 function updateHeroes(dt) {
   const h = _w.heroes.hayri, v = _w.heroes.voldis;
-  const lean = _st.clash * 0.12;
+  const clash = _st.clash;
+  const step = clash * 0.85;
+  const bobH = Math.sin(_st.t * 2.4) * 0.05;
+  const bobV = Math.sin(_st.t * 2.4 + 1.1) * 0.05;
+  const lean = clash * 0.18;
   if (h) {
-    h.position.set(-HERO_X, Math.sin(_st.t * 2.2) * 0.02, 0);
-    h.rotation.y = Math.PI / 2 + Math.sin(_st.t * 2) * 0.03;
-    h.rotation.z = -lean;
-    if (h.userData.scarfTail) h.userData.scarfTail.rotation.z = -0.35 + Math.sin(_st.t * 3.2) * 0.18;
+    const hx = -HERO_X + step;
+    h.position.set(hx, (_st.ko?.team === VOLDIS ? Math.min(0, 0.05 - _st.ko.t * 0.55) : 0) + bobH, 0);
+    h.rotation.y = Math.PI / 2 + Math.sin(_st.t * 1.6) * 0.05;
+    h.rotation.z = -lean + (_st.ko?.team === VOLDIS ? Math.min(1.2, _st.ko.t * 0.8) : 0);
+    const body = h.userData.body || h;
+    body.userData.anim?.update(dt);
+    if (h.userData.scarfTail) h.userData.scarfTail.rotation.z = -0.35 + Math.sin(_st.t * 3.4) * 0.22;
+    if (h.userData.cape) h.userData.cape.rotation.x = 0.18 + Math.sin(_st.t * 2.2) * 0.08;
   }
   if (v) {
-    v.position.set(HERO_X, Math.sin(_st.t * 2.2 + 1) * 0.02, 0);
-    v.rotation.y = -Math.PI / 2 + Math.sin(_st.t * 2 + 1) * 0.03;
-    v.rotation.z = -lean;
+    const vx = HERO_X + step;
+    v.position.set(vx, (_st.ko?.team === HAYRI ? Math.min(0, 0.05 - _st.ko.t * 0.55) : 0) + bobV, 0);
+    v.rotation.y = -Math.PI / 2 + Math.sin(_st.t * 1.6 + 1) * 0.05;
+    v.rotation.z = -lean + (_st.ko?.team === HAYRI ? -Math.min(1.2, _st.ko.t * 0.8) : 0);
+    const body = v.userData.body || v;
+    body.userData.anim?.update(dt);
     const pans = v.userData.robePanels || [];
-    pans.forEach((pan, i) => { pan.rotation.x = 0.12 + Math.sin(_st.t * 2.6 + i) * 0.12; });
+    pans.forEach((pan, i) => { pan.rotation.x = 0.12 + Math.sin(_st.t * 2.6 + i) * 0.16; });
   }
 }
 
 function updateBeams(dt) {
+  ensureBattleFx();
   const a = wandTipWorld(HAYRI);
   const b = wandTipWorld(VOLDIS);
   const t = (_st.clash + 1) / 2;
   const clash = a.clone().lerp(b, t);
-  clash.y += Math.sin(_st.t * 12) * 0.04;
-  const pulse = 0.25 * Math.sin(_st.t * 20);
-  placeBeam(_w.beams.hayri, a, clash, 2.3 + Math.max(0, _st.clash) * 0.9 + pulse);
-  placeBeam(_w.beams.voldis, b, clash, 2.3 + Math.max(0, -_st.clash) * 0.9 + pulse);
+  clash.y += Math.sin(_st.t * 14) * 0.07;
+  const pulse = 0.35 * Math.sin(_st.t * 16);
+  placeBeam(_w.beams.hayri, a, clash, 2.5 + Math.max(0, _st.clash) * 1.1 + pulse);
+  placeBeam(_w.beams.voldis, b, clash, 2.5 + Math.max(0, -_st.clash) * 1.1 + pulse);
+  // scrolling lightning
+  for (const beam of [_w.beams.hayri, _w.beams.voldis]) {
+    const mat = beam?.material;
+    if (mat?.map) { mat.map.offset.y = (_st.t * 2.4) % 1; mat.map.needsUpdate = true; }
+    if (mat?.emissiveIntensity != null) mat.emissiveIntensity = 0.9 + 0.5 * Math.abs(Math.sin(_st.t * 18));
+  }
   if (_w.clashOrb) {
     _w.clashOrb.position.copy(clash);
-    const s = 1.15 + Math.abs(_st.vel) * 1.1 + 0.2 * Math.sin(_st.t * 18);
+    const s = 1.25 + Math.abs(_st.vel) * 1.4 + 0.35 * Math.sin(_st.t * 20);
     _w.clashOrb.scale.setScalar(s);
     const col = new THREE.Color().lerpColors(new THREE.Color(0x66ff99), new THREE.Color(0xff5533), t);
     _w.clashOrb.material.color.copy(col);
+    if (_w.clashOrb.material.emissive) _w.clashOrb.material.emissive.copy(col);
   }
-  if (_w.clashHalo) _w.clashHalo.scale.setScalar(3.6 + Math.abs(_st.vel) * 1.0);
+  if (_w.clashHalo) {
+    _w.clashHalo.position.copy(clash);
+    _w.clashHalo.scale.setScalar(4.2 + Math.abs(_st.vel) * 1.4 + 0.4 * Math.sin(_st.t * 12));
+  }
   if (_w.clashLight) {
     _w.clashLight.position.copy(clash);
-    _w.clashLight.color.set(t > 0.5 ? 0xff6644 : 0x66ff99);
-    _w.clashLight.intensity = 6.0 + Math.abs(_st.vel) * 3.0;
+    _w.clashLight.color.set(t > 0.5 ? 0xff8855 : 0x77ffaa);
+    _w.clashLight.intensity = 3.0 + Math.abs(_st.vel) * 1.6 + 0.6 * Math.abs(Math.sin(_st.t * 10));
+  }
+  if (_w.beamLightH) {
+    _w.beamLightH.position.set(a.x, Math.max(0.6, a.y), a.z);
+    _w.beamLightH.intensity = 1.2 + Math.max(0, _st.clash) * 0.8;
+    _w.beamLightV.position.set(b.x, Math.max(0.6, b.y), b.z);
+    _w.beamLightV.intensity = 1.2 + Math.max(0, -_st.clash) * 0.8;
   }
   if (_w.groundGlow) {
-    _w.groundGlow.position.set(clash.x, 0.04, clash.z);
-    const gs = 1.5 + Math.abs(_st.vel) * 1.2 + 0.15 * Math.sin(_st.t * 10);
+    _w.groundGlow.position.set(clash.x, 0.035, clash.z);
+    const gs = 1.0 + Math.min(0.45, Math.abs(_st.vel) * 0.8) + 0.08 * Math.sin(_st.t * 10);
     _w.groundGlow.scale.set(gs, gs, 1);
-    _w.groundGlow.material.opacity = 0.22 + Math.min(0.2, Math.abs(_st.vel));
+    _w.groundGlow.material.opacity = 0.14 + Math.min(0.1, Math.abs(_st.vel) * 0.2);
+    const col = new THREE.Color().lerpColors(new THREE.Color(0x88ffaa), new THREE.Color(0xffc090), t);
+    _w.groundGlow.material.color.copy(col);
   }
-  // crackle at the clash and along both beams
-  if (Math.random() < 0.85) emitSpark(clash.x, clash.y, clash.z, 1.15 + Math.abs(_st.vel) * 2);
-  if (Math.random() < 0.5) {
+  if (_w.heroGlow) {
+    const h = _w.heroes.hayri, v = _w.heroes.voldis;
+    if (h) { _w.heroGlow.hayri.position.set(h.position.x, 0.03, h.position.z); _w.heroGlow.hayri.material.opacity = 0.14 + 0.04 * Math.sin(_st.t * 4); }
+    if (v) { _w.heroGlow.voldis.position.set(v.position.x, 0.03, v.position.z); _w.heroGlow.voldis.material.opacity = 0.14 + 0.04 * Math.sin(_st.t * 4 + 1); }
+  }
+  // moving sun target / shadow follow clash so the shadow is not static
+  if (_w.sun?.target) {
+    _w.sun.target.position.set(clash.x * 0.4, 1, clash.z);
+    _w.sun.target.updateMatrixWorld();
+  }
+  if (Math.random() < 0.95) emitSpark(clash.x, clash.y, clash.z, 1.4 + Math.abs(_st.vel) * 2.2);
+  if (Math.random() < 0.7) {
     const u = Math.random();
     const pnt = a.clone().lerp(clash, u);
-    emitSpark(pnt.x, pnt.y, pnt.z, 0.55);
+    emitSpark(pnt.x, pnt.y, pnt.z, 0.7);
   }
-  if (Math.random() < 0.5) {
+  if (Math.random() < 0.7) {
     const u = Math.random();
     const pnt = b.clone().lerp(clash, u);
-    emitSpark(pnt.x, pnt.y, pnt.z, 0.55);
+    emitSpark(pnt.x, pnt.y, pnt.z, 0.7);
   }
+  // debris bursts
+  if (Math.random() < 0.35) {
+    const arr = _w.dustData;
+    for (const d of arr) if (d.life <= 0) {
+      d.life = rand(0.4, 1.1); d.x = clash.x + rand(-0.4, 0.4); d.y = 0.1; d.z = clash.z + rand(-0.4, 0.4);
+      d.vy = rand(0.4, 1.6); d.s = rand(0.08, 0.22); break;
+    }
+  }
+  if (Math.random() < 0.035) addScorch(clash.x + rand(-0.25, 0.25), clash.z + rand(-0.35, 0.35));
+
   const sparks = _w.sparkData;
   let n = 0;
   for (const s of sparks) {
@@ -2018,20 +2494,108 @@ function updateBeams(dt) {
   }
   commitInst(_w.sparks, n);
 
-  // blind veil
-  if (!_w.blindPlane) {
-    const mat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthWrite: false });
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), mat);
-    p.position.set(0, 2, 0); p.rotation.y = Math.PI / 2;
-    _w.scene.add(p); _w.blindPlane = p;
+  if (_w.dust && _w.dustData) {
+    let dn = 0;
+    for (const d of _w.dustData) {
+      if (d.life <= 0) continue;
+      d.life -= dt;
+      d.y += d.vy * dt;
+      d.x += Math.sin((_st.t + d.z) * 6) * dt * 0.3;
+      setInst(_w.dust, dn++, d.x, d.y, d.z, d.s, d.s * 1.2, d.s);
+    }
+    commitInst(_w.dust, dn);
   }
-  const bh = _st.blindT.hayri, bv = _st.blindT.voldis;
-  if (bh > 0 || bv > 0) {
-    _w.blindPlane.visible = true;
-    _w.blindPlane.position.x = bh > bv ? -HERO_X : HERO_X;
-    _w.blindPlane.material.opacity = 0.55;
-  } else _w.blindPlane.visible = false;
+  if (_w.levi && _w.leviData) {
+    let ln = 0;
+    for (const d of _w.leviData) {
+      const ang = d.a + _st.t * d.sp;
+      const x = clash.x + Math.cos(ang) * d.r;
+      const z = clash.z + Math.sin(ang) * d.r * 0.7;
+      const y = d.y + Math.sin(_st.t * 2.2 + d.a) * 0.25;
+      setInst(_w.levi, ln++, x, y, z, d.s, d.s, d.s, _st.t * 2, ang, _st.t);
+    }
+    commitInst(_w.levi, ln);
+  }
+  if (_w.scorch && _w.scorchData) {
+    let sn = 0;
+    for (const s of _w.scorchData) {
+      setInst(_w.scorch, sn++, s.x, 0.025, s.z, s.s, s.s, 1, -Math.PI / 2, s.a, 0);
+    }
+    commitInst(_w.scorch, sn);
+  }
+
+  // shield bubbles
+  if (_w.shieldMesh) {
+    for (const team of [HAYRI, VOLDIS]) {
+      const on = _st.shieldT[team] > 0;
+      const m = _w.shieldMesh[team];
+      m.visible = on;
+      if (on) {
+        const hero = _w.heroes[team];
+        if (hero) m.position.set(hero.position.x, 1.15, hero.position.z);
+        const pulse = 1 + 0.06 * Math.sin(_st.t * 8);
+        m.scale.setScalar(pulse);
+        m.material.opacity = 0.18 + 0.1 * Math.sin(_st.t * 6);
+        m.rotation.y = _st.t * 0.8;
+      }
+    }
+  }
+  // blind = dark smoke cloud on enemy head
+  if (_w.blindSmoke) {
+    for (const team of [HAYRI, VOLDIS]) {
+      const on = _st.blindT[team] > 0;
+      const hero = _w.heroes[team];
+      _w.blindSmoke[team].forEach((s, i) => {
+        s.visible = on;
+        if (!on || !hero) return;
+        const ang = _st.t * 1.8 + i * 1.2;
+        s.position.set(hero.position.x + Math.cos(ang) * 0.25, 1.7 + Math.sin(_st.t * 3 + i) * 0.15, hero.position.z + Math.sin(ang) * 0.2);
+        s.scale.setScalar(0.8 + 0.4 * Math.sin(_st.t * 4 + i));
+        s.material.opacity = 0.4 + 0.2 * Math.sin(_st.t * 5 + i);
+      });
+    }
+  }
+
+  if (_w.floats) {
+    const keep = [];
+    for (const f of _w.floats) {
+      f.t += dt;
+      f.mesh.position.y += dt * 0.9;
+      f.mesh.material.opacity = Math.max(0, 1 - f.t / f.life);
+      if (f.t < f.life) keep.push(f);
+      else {
+        _w.scene.remove(f.mesh);
+        f.mesh.material.map?.dispose();
+        f.mesh.material.dispose();
+      }
+    }
+    _w.floats = keep;
+  }
 }
+
+function updateCamera(dt) {
+  const cam = _w.camera;
+  const tension = Math.min(1, Math.abs(_st.clash) / 0.7);
+  const breathe = Math.sin(_st.t * 0.7) * 0.12 + Math.sin(_st.t * 0.23) * 0.06;
+  const sway = Math.sin(_st.t * 0.45) * 0.18;
+  const clashPull = _st.clash * 0.35;
+  // push-in toward the winning side as tension rises
+  const push = 1 - tension * 0.22;
+  const shake = _st.shake;
+  const sx = shake ? (Math.random() - 0.5) * shake * 0.85 : 0;
+  const sy = shake ? (Math.random() - 0.5) * shake * 0.7 : 0;
+  const sz = shake ? (Math.random() - 0.5) * shake * 0.4 : 0;
+  const base = _w.camBase;
+  const tgt = _w.camTarget;
+  cam.position.set(
+    base.x * push + clashPull * 0.9 + sway + sx,
+    base.y * (0.96 + tension * 0.02) + breathe + sy,
+    base.z * push + sz
+  );
+  cam.lookAt(tgt.x + clashPull * 0.8, tgt.y + breathe * 0.15, tgt.z);
+  _st.shake = Math.max(0, _st.shake - dt * 2.4);
+}
+
 
 function updateAtmosphere(dt) {
   if (_w.smokes) {
@@ -2117,6 +2681,8 @@ function update(dt) {
   updateCamera(raw);
   updateHud(raw);
   tickDemo(raw);
+  startBattleMusic();
+  startCrackleLoop();
   sfxPlay("hum");
 
   if (_w.composer && _hooks.getQuality().id !== "dusuk") _w.composer.render();
@@ -2168,6 +2734,12 @@ async function buildScene(renderer) {
   } catch (e) {
     console.warn("[hayri] characters.glb missing, procedural heroes", e);
     _w.charLib = null;
+  }
+  try {
+    _w.hayriLib = await new GLTFLoader().loadAsync("/assets/hayri-hero.glb");
+  } catch (e) {
+    console.warn("[hayri] hayri-hero.glb missing, using CC0 fallback", e);
+    _w.hayriLib = null;
   }
   const hayri = buildHayri();
   const voldis = buildVoldis();
@@ -2272,6 +2844,9 @@ export const HayriGame = {
       if (now - (s.lastAtk || 0) < 3) { pushFeed(`<b>@${who}</b> büyü beklemede`); return; }
       s.lastAtk = now; s.castT = 0.5;
       pushClash(s.team, 0.05, "saldir");
+      playHero(s.team, "punch", 0.08);
+      playHero(s.team === HAYRI ? VOLDIS : HAYRI, "hit", 0.1);
+      try { markCombo(s.team, 0.05); } catch {}
       showBanner(`⚡ @${who} büyü attı`);
       pushFeed(`<b>@${who}</b> saldırdı`);
       const tip = wandTipWorld(s.team);

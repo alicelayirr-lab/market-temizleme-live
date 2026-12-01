@@ -1,4 +1,4 @@
-Zeyd Süper Market / Hayri Pıttık 3D assets (v1.8.1)
+Zeyd Süper Market / Hayri Pıttık 3D assets (v1.9.0)
 All of the following are CC0 1.0 Universal (public domain). Attribution is not required; we credit the authors with thanks.
 
 Kenney (www.kenney.nl) — CC0 1.0
@@ -45,3 +45,24 @@ Hayri Pıttık gift spell voices (v1.8.1)
   Other gifts have no default clip (procedural effect only) unless the streamer
   uploads one from Ayarlar → Hediye sesleri (stored on this device).
   Procedural whoosh/zap/boom/thunder layers are original WebAudio synthesis.
+
+
+Hayri Pıttık animation pass (v1.9.0)
+- Characters: Quaternius Ultimate Animated Character Pack (CC0).
+  Hayri is Casual_Male dressed as a parody (chunky rectangular glasses,
+  red-white scarf, dark robe with teal trim, auburn hair; no forehead scar).
+  Voldiş is Worker_Male styled bald/pale with a long black robe.
+- A user-supplied mesh was transformed into a parody texture set, but auto-skinning
+  to a CC0 armature did not export a working glTF skin, so it is not shipped.
+- Beam clash, sparks, debris, scorch, gift props and floating combat text are original.
+- Battle hum, crackle and looping tense music are procedural WebAudio (no licensed tracks).
+
+Hayri Pıttık character (v1.9.0, user mesh)
+- Hayri is the owner's own mesh, retextured as a distinct parody (scar removed,
+  auburn/chestnut hair, slightly altered skin, red-white scarf/trim, no house
+  crest, teal robe lining) and auto-skinned to a Quaternius CC0 humanoid
+  armature with Idle / Punch / RecieveHit / Death / Victory clips (CC0).
+  Shipped as hayri-hero.glb (no original pack filenames).
+- If hayri-hero.glb fails to load, Hayri falls back to Quaternius Casual_Male (CC0)
+  with the same parody dress.
+- Voldiş remains Quaternius Worker_Male (CC0), bald/pale, long black robe.

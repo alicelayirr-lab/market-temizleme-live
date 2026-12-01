@@ -145,3 +145,22 @@ Second live game mode, switched from Ayarlar → Oyun Değiştir or `?oyun=hayri
 ## v1.8.1 — Hayri hediye sesleri
 
 Gift-specific voice lines (user-provided mp3, served flat as `hp-sfx-<hediye>.mp3`) play when that gift fires, layered with an original procedural WebAudio spell effect (whoosh/zap/boom/thunder, distinct per gift). Gifts without a clip get only the effect. Playback respects Sesi Aç / audio unlock; at most two voice lines overlap (extras queue). Ayarlar (Hayri mode) has a per-gift sound row: current clip, play/test, and an mp3 file picker stored in IndexedDB. Server FLAT_ASSET_RE accepts mp3/ogg/wav and also serves those files from the repo root.
+
+
+## v1.9.0 — Hayri animation & freeze fix
+
+Phone recordings of v1.8.1 showed a frozen 3D scene (timer/feed/TTS still updated). Root causes:
+
+1. `applyCastPose` sampled Punch at t≈0.2 then paused the mixer and never called `mixer.update`, so heroes never animated.
+2. Remaining procedural motion (0.02 bob, 0.05 camera breathe, 0.04 clash jitter) was only a couple of pixels at the wide phone camera, so the scene looked completely still.
+3. Gift visuals were weak (Donat blind was a barely visible black plane). Heroes did not slide with the clash.
+4. Auto-quality was not ticked on the Hayri RAF path, so a mid-range phone could hitch or lose the WebGL context after a long session and leave the last framebuffer while the HUD kept running.
+
+Fixes: live `AnimationMixer` (Idle / Punch / RecieveHit / Death / Victory), visible bob/sway, clash-driven slide, beam lightning scroll, heavier pooled sparks/debris/dust/scorch, colored dynamic lights, camera sway/shake/push-in, gift 3D props, head smoke for blind, shield bubble, longer creature/meteor/wave/ult, procedural battle music + clash crackle (mute-aware), floating 3D "+İTİŞ / KOMBO" text. `loop()` now schedules RAF first, try/catches the frame, counts FPS and calls `tickAutoQuality` in Hayri mode, and listens for webglcontextlost/restored.
+
+Character source: the user-made mesh in `/workspace/user-zip` was allowed as a Hayri parody source and textures were reworked (scar removed, auburn hair, warmer skin, red-white scarf, crest removed, teal trim). Headless Blender auto-skin to the Casual_Male CC0 armature produced vertex groups and JOINTS/WEIGHTS but the glTF export had `skins: 0` and punch-vs-rest previews had zero pixel difference, so that GLB is not shipped. Hayri uses the animated Quaternius Casual_Male rig with the parody dress; Voldiş uses Worker_Male (bald/pale/long black robe). No HP3 filenames are shipped.
+
+
+## v1.9.0 — user Hayri mesh (rig retry)
+
+A second Blender auto-skin of the owner's mesh succeeded. The earlier export had `skins: 0` because the mesh was unparented from the armature after weighting; the Khronos exporter requires the armature to be the parent of the skinned mesh. Auto heat weights also failed on the non-manifold mesh (0 verts weighted). The retry kept the parent, transferred weights from the Quaternius Casual_Male body (`POLYINTERP_NEAREST`), and exported with `export_skins=True` / `export_animations=True` / `export_apply=False`. Result: `skins: 1`, 23 joints, clips Idle/Punch/RecieveHit/Death/Victory. Blender punch-vs-idle vertex max displacement 2.52, and pixel diffs were clearly visible. Shipped as `hayri-hero.glb` (~1.1 MB, WebP textures). CC0 Casual_Male remains a load-failure fallback only.

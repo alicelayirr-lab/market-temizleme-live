@@ -1673,6 +1673,17 @@ function createSharedRenderer() {
   renderer.shadowMap.type = THREE.PCFShadowMap;
   world.renderer = renderer;
   world.exposureBase = q0.exposure;
+  if (!world._ctxBound) {
+    world._ctxBound = true;
+    canvas.addEventListener("webglcontextlost", (e) => {
+      e.preventDefault();
+      console.warn("[webgl] context lost");
+    });
+    canvas.addEventListener("webglcontextrestored", () => {
+      console.warn("[webgl] context restored — reapplying quality");
+      try { applyQuality(currentQuality().id, { force: true }); } catch (err) { console.warn(err); }
+    });
+  }
   if (!world.clock) {
     world.clock = { _t: performance.now(), getDelta() { const n = performance.now(); const d = Math.min(0.1, (n - this._t) / 1000); this._t = n; return d; } };
   }
@@ -3656,16 +3667,28 @@ function seedPreview() {
 
 function loop() {
   if (!state.running) return;
-  if (!world.clock) { requestAnimationFrame(loop); return; }
-  const dt = Math.min(0.05, world.clock.getDelta());
-  if (state.mode === "hayri") {
-    HayriGame.update(dt);
-  } else if (world.scene && world.camera) {
-    update(dt);
-    if (world.composer && currentQuality().bloom) world.composer.render();
-    else world.renderer.render(world.scene, world.camera);
-  }
   requestAnimationFrame(loop);
+  if (!world.clock) return;
+  const dt = Math.min(0.05, world.clock.getDelta());
+  try {
+    if (state.mode === "hayri") {
+      state.frames = (state.frames || 0) + 1;
+      state.fpsT = (state.fpsT || 0) + dt;
+      if (state.fpsT >= 0.5) {
+        state.fps = state.frames / state.fpsT;
+        state.frames = 0;
+        state.fpsT = 0;
+        tickAutoQuality(0.5);
+      }
+      HayriGame.update(dt);
+    } else if (world.scene && world.camera) {
+      update(dt);
+      if (world.composer && currentQuality().bloom) world.composer.render();
+      else world.renderer.render(world.scene, world.camera);
+    }
+  } catch (err) {
+    console.warn("[loop]", err);
+  }
 }
 
 const socket = window.io({ transports: ["websocket", "polling"] });
